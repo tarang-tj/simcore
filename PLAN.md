@@ -326,3 +326,13 @@ Still not done, and why:
 - **A real factory log.** None has been replayed; every factory result is on synthetic data.
 - **Review of the third-round fixes.** Three review rounds each found real problems, and the last round's fixes are unreviewed. Open partly-fixed items are listed in the factory LIMITATIONS and in the two third-review reports.
 
+
+
+## 16. Docker verified, a fourth review, and TJ's three answers (2026-12-02, afternoon)
+
+Asked directly, TJ chose: install Colima and the docker CLI; build the React and FastAPI application; look for a public production-log dataset (shown to him before any download).
+
+- **Docker: done.** `docker build` succeeded (image about 526 MB), both examples ran, and `scripts/gate.sh` passed all eight steps inside the container. The first attempt failed two core tests that assumed a non-root user and an installed git; the tests now skip those conditions honestly. Results hashes differ between macOS and Linux (a1793d0d... against a7387ba5... for the Pacific Northwest example), which the README had warned of and now records as observed.
+- **Factory screens and delete-data: done** in the private repo (`factorytwin view`, `factorytwin delete-data`), and a fourth review of them and of the third round's fixes: `~/dev/factory-twin/plans/reports/code-reviewer-261202-1445-screens-and-round3-fixes.md`. It found that the page drew the wrong run when a scenario varies an input and that delete-data could empty a `data` folder anywhere; both fixed with tests (factory gate 5 PASS, 109 tests, 97 of 97 breakages caught).
+- **React and FastAPI application, and the public dataset:** in progress; see the sections that follow when they exist.
+\n

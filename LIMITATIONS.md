@@ -77,13 +77,15 @@ project with its own limitations file.
 
 ## The core
 
-- **Repeatable on the same platform and Python version.** The last digit of exponential and
-  normal draws can differ between machines; `run.json` records both.
+- **Repeatable on the same platform and Python version.** This was observed, not only expected: the
+  Pacific Northwest example gives one results hash on macOS and another in the Linux container,
+  because the maths libraries differ in the last digits. `run.json` records the platform and Python.
 - **Replay catches accidents, not forgery.** Editing a stored file and `run.json` together is
   not caught. The code hash covers simcore and the model's own package only.
 - **One process, one run after another.** No checkpointing: a study that stops loses its runs.
 - **One number per metric per run**, plus tables for the first run. No time-series output.
-- **The Dockerfile has never been built** on the machine this was written on.
+- **The container image was built and its gate passed once** (2026-12-02, Colima, linux/arm64). It has not
+  been tried on x86 or on another container runtime, and it runs as root.
 
 ## Non-goals
 

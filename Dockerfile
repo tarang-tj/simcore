@@ -1,9 +1,11 @@
-# simcore in a container. NOT YET BUILT OR RUN: Docker was not installed on the machine this was
-# written on, so treat this file as unverified until `docker build` succeeds once (see README, Limits).
+# simcore in a container. Built and run on 2026-12-02 with Colima 0.10.3 on an Apple M3 (linux/arm64):
+# the image is about 526 MB, both examples run, and scripts/gate.sh passes all eight steps inside it.
+# Results differ from macOS in the last digits (different maths library), so results hashes differ too.
 #
 #   docker build -t simcore .
-#   docker run --rm -v "$PWD/runs:/runs" simcore                      # runs the example scenario
-#   docker run --rm --entrypoint bash simcore scripts/gate.sh         # lint, types, tests
+#   docker run --rm -v "$PWD/runs:/runs" simcore                                  # the core example
+#   docker run --rm -v "$PWD/runs:/runs" simcore run orbital/examples/pnw-walker.yaml --out /runs
+#   docker run --rm --entrypoint bash simcore scripts/gate.sh                     # lint, types, tests
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 SIMCORE_PY=python
 WORKDIR /app

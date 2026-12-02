@@ -4,7 +4,9 @@ output, and the report fields that nothing was checking. Each one failed, or cou
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import threading
 import time
@@ -288,6 +290,10 @@ def test_many_studies_can_check_the_same_folder_at_once(tmp_path: Path) -> None:
     for thread in threads:
         thread.join()
     assert errors == [] and list(root.iterdir()) == []  # no failure, and nothing left behind
+    if (
+        os.geteuid() == 0
+    ):  # root (as inside the container) can write to a read-only folder, so there is nothing to refuse
+        return
     root.chmod(0o500)
     try:
         with pytest.raises(StoreError, match="cannot save runs under"):
@@ -307,6 +313,7 @@ def test_the_code_hash_notices_a_renamed_file(tmp_path: Path, monkeypatch: pytes
     assert source_hash("renamepkg") != before
 
 
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed (the container image has none)")
 def test_git_state_tells_a_clean_tree_from_a_changed_one(tmp_path: Path) -> None:
     def git(*args: str) -> None:
         identity = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]

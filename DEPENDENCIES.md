@@ -50,3 +50,13 @@ Listed here before installation. Declared licenses read from the package index f
 - **Phase 3 added no dependency.** The risk cases, the close-approach screen and the comparison page use numpy, sgp4 (its `exporter` module writes the synthetic debris sample) and the standard library.
 - **This repository's own license is MIT** (`LICENSE`), the default named in the build prompt, chosen 2026-12-02.
 - **The standard library** (Python 3.12, PSF-2.0) supplies `random`, `heapq`, `hashlib`, `json`, `csv`, `argparse`.
+
+## Container tools (installed on the build machine 2026-12-02, with TJ's approval; not part of the project)
+
+| Tool | Version | License | Why |
+|---|---|---|---|
+| Colima | 0.10.3 | MIT | Runs the Linux VM that containers run in on macOS |
+| Docker CLI | from Homebrew | Apache-2.0 | Makes and runs the image |
+| Lima | pulled in by Colima | Apache-2.0 | The VM manager under Colima |
+
+The image itself starts from `python:3.12-slim` (Debian, many licenses, including GPL components of the base system). Nothing in this repository redistributes that image; anyone who publishes one takes on its license notices, including the numpy note above.

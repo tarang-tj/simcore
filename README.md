@@ -352,9 +352,11 @@ model that an installed package has declared.
 - **A comparison reads stored runs.** `simcore compare` recomputes nothing, refuses runs from
   different models, and warns when seeds, run counts, windows, code or input files differ.
 - **The reference models are for testing the core.** Their data is synthetic and says so.
-- **The Dockerfile has never been built.** Docker was not installed on the laptop this was
-  written on. The file is short and follows the three setup commands above, but until
-  `docker build -t simcore .` succeeds once it is unverified.
+- **The container image was built and checked once**, on 2026-12-02 with Colima on an Apple M3
+  (linux/arm64): about 526 MB, both examples run and the gate passes inside it. It runs as root.
+- **Results differ between macOS and Linux in the last digits.** The same scenario and seed gave
+  results hash a1793d0d... on macOS and a7387ba5... in the Linux container for the Pacific
+  Northwest example. A run replays identically only on the platform it was made on.
 - Dependencies and their licenses are in `DEPENDENCIES.md`.
 
 ## Contributing and license
