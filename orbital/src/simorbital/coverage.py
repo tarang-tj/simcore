@@ -17,11 +17,35 @@ from .frames import Array, elevation_deg, site_ecef
 Covered = npt.NDArray[np.bool_]
 
 
-def covered_times(ecef_km: Array, lat_deg: float, lon_deg: float, alt_m: float, min_elevation_deg: float) -> Covered:
-    """For positions (S, T, 3): at each of the T times, is any satellite above the mask at this point?"""
+def in_view(
+    ecef_km: Array,
+    lat_deg: float,
+    lon_deg: float,
+    alt_m: float,
+    min_elevation_deg: float,
+    available: Covered | None = None,
+) -> npt.NDArray[np.int64]:
+    """For positions (S, T, 3): how many satellites are above the mask at this point, at each of the T times.
+
+    ``available`` (S, T) marks the satellites that exist at each time; one that is not there is not counted.
+    """
     site, up = site_ecef(lat_deg, lon_deg, alt_m)
     above = elevation_deg(ecef_km, site, up) >= min_elevation_deg
-    return np.asarray(above.any(axis=0), dtype=np.bool_)
+    if available is not None:
+        above &= available
+    return np.asarray(above.sum(axis=0), dtype=np.int64)
+
+
+def covered_times(
+    ecef_km: Array,
+    lat_deg: float,
+    lon_deg: float,
+    alt_m: float,
+    min_elevation_deg: float,
+    available: Covered | None = None,
+) -> Covered:
+    """For positions (S, T, 3): at each of the T times, is any satellite above the mask at this point?"""
+    return np.asarray(in_view(ecef_km, lat_deg, lon_deg, alt_m, min_elevation_deg, available) > 0, dtype=np.bool_)
 
 
 def gap_seconds(covered: Covered, step_seconds: float) -> list[float]:
@@ -37,6 +61,16 @@ def gap_seconds(covered: Covered, step_seconds: float) -> list[float]:
             run += 1
     if run:
         gaps.append(run * step_seconds)
+    return gaps
+
+
+def gaps_in_blocks(covered: Covered, ends: list[int], step_seconds: float) -> list[float]:
+    """Gaps measured inside each block of times (``ends`` holds the index just past each block)."""
+    gaps: list[float] = []
+    start = 0
+    for end in ends:
+        gaps.extend(gap_seconds(covered[start:end], step_seconds))
+        start = end
     return gaps
 
 

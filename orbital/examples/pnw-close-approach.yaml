@@ -1,0 +1,45 @@
+# Worked example: how near do the satellites of the illustration constellation come to each
+# other and to a sample of other objects in one day?
+#
+# The "debris" here is MADE UP: 60 objects drawn at random by make_debris_sample.py. The result
+# shows what the screen does. It says nothing about the real sky, and it is never a collision
+# probability: see the README section "What this is not".
+schema_version: 1
+name: Pacific Northwest illustration, close approaches in one day
+model: orbital.close_approach
+seed: 20261202
+window:
+  start: 2027-03-01T00:00:00Z
+  days: 1
+monte_carlo:
+  runs: 30
+inputs:
+  constellation:
+    kind: walker
+    planes: 4
+    sats_per_plane: 6
+    altitude_km: 550.0
+    inclination_deg: 53.0
+    phasing: 1
+    unknown_start: true
+  catalog:
+    file: debris
+  member_pairs: true
+  step_seconds: 30.0
+  threshold_km: 25.0
+input_files:
+  debris: debris-sample-synthetic.tle
+assumptions:
+  - The constellation is an illustration (24 satellites, 4 planes, 550 km, 53 degrees). It is not a real system.
+  - The 60 other objects are synthetic. They were drawn at random between 500 and 600 km and are not real debris.
+  - Distances come from SGP4 positions, which are good to about a kilometre at the element date and worse after. A distance here is not a miss distance anyone should act on.
+  - Where the constellation is when the window opens is unknown, so each run turns it by a random angle. The synthetic objects stay where their elements put them.
+  - A pass counts as close when it is nearer than 25 km. That number was chosen for the example.
+  - Satellites in the constellation are screened against each other and against the sample. The sample's objects are not screened against each other.
+data_sources:
+  - name: debris
+    kind: synthetic
+    origin: orbital/examples/make_debris_sample.py
+    generator: make_debris_sample.py (near-circular orbits, 500 to 600 km, inclination 30 to 100 degrees)
+    seed: 20261202
+    note: Made-up objects for the example. Not real debris and not a real catalog.

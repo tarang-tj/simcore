@@ -5,12 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "simcore-orbital"
 version = "0.1.0"
-description = "Constellation coverage on the simcore core: TLE ingest, SGP4, Walker builder, passes, coverage and gaps."
+description = "Constellation coverage and risk on the simcore core: TLE ingest, SGP4, Walker builder, passes, gaps, failures, close approaches."
 requires-python = ">=3.12"
 dependencies = ["simcore", "sgp4>=2.23,<3", "numpy>=2,<3"]
 
 [project.entry-points."simcore.models"]
 orbital_constellation_coverage = "simorbital.model:ConstellationCoverage"
+orbital_close_approach = "simorbital.approach_model:CloseApproach"
 
 [tool.setuptools.packages.find]
 where = ["src"]

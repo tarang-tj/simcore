@@ -1,0 +1,46 @@
+# Risk set, case fail-01: written by make_cases.py from baseline.yaml. Do not edit by hand.
+schema_version: 1
+name: PNW year, 1 percent of satellites failed
+model: orbital.constellation_coverage
+seed: 20261202
+window:
+  start: 2027-03-01T00:00:00Z
+  days: 365
+monte_carlo:
+  runs: 30
+inputs:
+  constellation:
+    kind: walker
+    planes: 4
+    sats_per_plane: 6
+    altitude_km: 550.0
+    inclination_deg: 53.0
+    phasing: 1
+    unknown_start: true
+  min_elevation_deg: 25.0
+  step_seconds: 60.0
+  sample_every_days: 30
+  risk:
+    failure_fraction: 0.01
+  grid:              # Washington and Oregon, roughly
+    lat_min_deg: 42.0
+    lat_max_deg: 49.0
+    lon_min_deg: -125.0
+    lon_max_deg: -116.0
+    resolution_deg: 1.0
+  stations:
+    - name: Bothell
+      lat_deg: 47.76
+      lon_deg: -122.20
+      alt_m: 30.0
+      min_elevation_deg: 10.0
+assumptions:
+  - The constellation is an illustration (24 satellites, 4 planes, 550 km, 53 degrees). It is not a real system.
+  - Covered means at least one satellite is above the elevation mask. Lighting, weather and sensor quality are not modelled.
+  - The year is represented by 13 single days, 30 days apart (days 0, 30, ... 360). Nothing between them is simulated, and a gap is measured inside one simulated day.
+  - Where the constellation is when the window opens is unknown, so each run turns it by a random angle.
+  - Orbits are propagated with SGP4 with no drag, from circular mean elements. Real satellites at 550 km lose height over a year unless they hold station; that is not modelled.
+  - Times are sampled every 60 seconds, so every duration here is good to about a minute.
+  - The Bothell station position is approximate.
+  - "Failure case: 1 percent of 24 satellites is less than one, and the rule is never fewer than one, so one satellite chosen at random is dead for the whole year in each run."
+data_sources: []
