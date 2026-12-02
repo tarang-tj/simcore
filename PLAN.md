@@ -336,3 +336,14 @@ Asked directly, TJ chose: install Colima and the docker CLI; build the React and
 - **Factory screens and delete-data: done** in the private repo (`factorytwin view`, `factorytwin delete-data`), and a fourth review of them and of the third round's fixes: `~/dev/factory-twin/plans/reports/code-reviewer-261202-1445-screens-and-round3-fixes.md`. It found that the page drew the wrong run when a scenario varies an input and that delete-data could empty a `data` folder anywhere; both fixed with tests (factory gate 5 PASS, 109 tests, 97 of 97 breakages caught).
 - **React and FastAPI application (orbital): done.** `api/` (FastAPI, 127.0.0.1 only: list runs, view, report, compare) and `apps/orbital-ui/` (React, TypeScript, Vite, d3-geo, Natural Earth coastlines). API: 12 tests over real HTTP, 5 of 5 breakages caught, in the main gate (now 12 steps). Interface: `scripts/gate-ui.sh` (types, bundle, license scan) passes. The scan caught an MPL-2.0 package under Vite 8, so Vite is pinned to 7.3.8. Looked at once in headless Chrome; no browser test.
 - **Public dataset: tried.** Levy (2014) workshop log from 4TU.ResearchData, licence non-commercial with attribution, kept under the factory repo's ignored `data/` folder. The twin refused 183 of its 225 cases (they loop back to a machine) and was 80.8 percent low on lead time for the 42 it could replay. Recorded in the factory README and LIMITATIONS.
+- **React and FastAPI application (factory): done** in the private repo: `factorytwin serve` (FastAPI on 127.0.0.1: runs, one run as flow, Gantt bars and line table, report, compare, delete-data that needs the confirming words) and `apps/factory-ui/` (React, TypeScript). Its gate passes with 112 tests and 104 of 104 breakages caught; the interface gate (types, bundle, 21 packages all permissive) passes. Looked at once in headless Chrome; no browser test.
+
+State at the end of 2026-12-02: simcore `bash scripts/gate.sh` 12 PASS (core 232 tests, orbital 119, api 12) and `bash scripts/gate-ui.sh` 3 PASS; factory-twin gate 5 PASS and interface gate 3 PASS. Neither repo has a remote.
+
+What is still not done, with nothing hidden:
+
+- No automated browser test of either web interface, and nobody has clicked through them.
+- The fixes for the fourth review, the two APIs and both React pages have not been independently reviewed. Every one of the four reviews so far found real problems.
+- The one real log tried went badly (see the factory README): the twin cannot model routings that loop back, which most of that plant's work does.
+- The Pacific Northwest example is still a stand-in. Phase 6 "performance check" exists only as the one timed 500-satellite scenario.
+
