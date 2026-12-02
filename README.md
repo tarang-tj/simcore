@@ -41,9 +41,11 @@ Other commands:
 .venv/bin/simcore replay runs/<run folder>                # check the stored files, rerun, compare
 .venv/bin/simcore compare runs/<baseline> runs/<other>    # put stored runs side by side
 .venv/bin/simcore models                                  # list the models a scenario can name
+.venv/bin/simorbital view runs/<run> [runs/<other>] --open  # map, globe and timeline; two runs side by side
+.venv/bin/simorbital fetch-tle <https URL> --out sats.tle   # download elements and record where and when
 bash scripts/risk_report.sh                               # the risk set below
 bash scripts/gate.sh                                      # lint, format check, strict types, tests
-.venv/bin/python scripts/mutate.py                        # break the code 223 ways; every one must fail a test
+.venv/bin/python scripts/mutate.py                        # break the code 247 ways; every one must fail a test
 ```
 
 ## Worked example: a small constellation over the Pacific Northwest
@@ -136,7 +138,7 @@ How to read it:
 year that is represented by 13 sampled days: it would land on one of them and be counted 28
 times too heavily. The scenario loader refuses that combination. The script instead runs the
 one-day example with and without a 12-hour outage at Bothell (`pnw-walker.yaml` and
-`pnw-walker-outage.yaml`) and writes `compare-outage.html`: contact on that day falls from 800.8 to 400.3 minutes and the longest wait rises from 9 to 722.8 minutes. Grid coverage
+`pnw-walker-outage.yaml`) and writes `compare-outage.html`: contact on that day falls from 800.75 to 400.25 minutes and the longest wait rises from 9 to 722.75 minutes. Grid coverage
 is unchanged, because it does not depend on a ground station.
 
 The rules behind the three kinds of case:
@@ -173,6 +175,35 @@ the first sample to the end of the window. A pair that is still closing at eithe
 window is reported at the edge, since the true closest point lies outside it. A pair that stays
 close (two satellites in one plane, say) has a closest point every orbit, and each one is
 counted as a separate pass; the count of pairs does not have that problem.
+
+## See it, and bring real elements
+
+```
+.venv/bin/simorbital view runs/<baseline folder> runs/<fail-10 folder> --out view.html --open
+```
+
+writes one page that needs nothing else: a map and a globe for each run, one timeline for both,
+play and pause, the grid points lit when a satellite is above the mask, the ground station, and
+a link to each run's report. Before the page is written, run 0 of each stored study is
+recomputed and compared with the stored numbers; if they differ the page is refused, so the
+picture cannot disagree with the report. Every heading carries the scenario name, the seed and
+the element date ("designed orbits, no element date" for a Walker pattern).
+
+```
+.venv/bin/simorbital fetch-tle https://<a source you choose>/<group>.tle --out sats.tle
+```
+
+downloads a TLE file and writes `sats.tle.source.yaml` beside it with the address, the fetch
+time, the file's hash and the element dates. Paste its `data_sources` entry into your scenario
+and the report shows where the elements came from and how old they were. Only https addresses
+are fetched, a redirect to anything else is refused, the file is saved only if it parses as
+TLEs, and a query string (often a key) is left out of the record. Whenever a study reads a TLE
+file, its report lists every element set with its date and its age when the window opens, and
+a window more than 14 days from an element date is refused unless you raise the limit.
+
+A 500-satellite, 90-day study (`orbital/examples/perf-500-sats-90-days.yaml`: 9 sampled days at
+a two-minute step) took 39 seconds for 5 runs on an Apple M3 laptop on 2026-12-02.
+`LIMITATIONS.md` says what that sampling costs.
 
 ## What this is not
 
@@ -250,17 +281,19 @@ Orbital limits:
   grid is about 111 km north to south; a feature smaller than the spacing can be missed.
 - **A constellation read from a TLE file with a failure case** lists at most 12 dead
   satellites by name in the report; the count is always exact.
-- **Tables, not maps.** The report lists grid points, satellites in view and passes for the
-  first run as tables. There is no map, globe or timeline yet, and no web interface.
+- **The viewer is a picture of one run.** `simorbital view` draws the first day of run 0 on a
+  map and a globe with a timeline. It has no coastlines or imagery (the lines are latitude and
+  longitude), it is one static page in plain JavaScript rather than a web application, and the
+  numbers that count are the ones in the report.
 - **Close-approach limits.** One satellite pair is assumed to have at most one closest point
   within two steps, which holds when the step (120 s at most) is far below the orbit period.
   Objects in the catalog file are not screened against each other. A catalog entry that is
   an exact copy of a member's element set is left out; a file that lists one element set twice
   is refused. A study is refused above 4,000,000 satellite-steps at `validate`, and above
   200,000 close passes to refine during a run.
-- **Elements come from a file.** There is no built-in download of TLEs from a public source;
-  fetch the file yourself, list it under `input_files` and describe it under `data_sources`
-  with its fetch date, which the report then shows with its age.
+- **Elements come from a file you supply or fetch.** No provider is built in and nothing is
+  downloaded on its own. `simorbital fetch-tle` saves a file from an https address you give
+  and writes the `data_sources` entry for it; you still list the file under `input_files`.
 - **No real constellation is shipped.** The TLE path is tested with published verification
   elements; bring your own TLE file for a real system.
 - **Not for operational or flight-safety use.** See "What this is not".
@@ -326,4 +359,4 @@ model that an installed package has declared.
 
 ## Contributing and license
 
-See `CONTRIBUTING.md`. Released under the MIT License (`LICENSE`).
+See `CONTRIBUTING.md`, and `LIMITATIONS.md` for accuracy, data limits and non-goals. Released under the MIT License (`LICENSE`).

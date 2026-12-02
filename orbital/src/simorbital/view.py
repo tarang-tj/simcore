@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import timedelta
+import os
+from datetime import UTC, timedelta
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import numpy as np
 from simcore.engine import Simulation
@@ -122,7 +124,8 @@ def view_data(run_dir: Path) -> dict[str, Any]:
         "elements": elements,
         "start": scenario.window.start.isoformat(),
         "frame_times": [
-            (scenario.window.start + timedelta(seconds=float(s))).strftime("%Y-%m-%d %H:%M") for s in seconds
+            (scenario.window.start + timedelta(seconds=float(s))).astimezone(UTC).strftime("%Y-%m-%d %H:%M")
+            for s in seconds
         ],
         "mask_deg": inputs.min_elevation_deg,
         "failed": sorted(fleet.names[i] for i in failed),
@@ -135,7 +138,7 @@ def view_data(run_dir: Path) -> dict[str, Any]:
             "Longest gap, minutes (median)": summary["longest_gap_minutes"]["median"],
             "Station contact, minutes a day (median)": summary["station_contact_minutes_per_day"]["median"],
         },
-        "report": (run_dir / "report.html").resolve().as_uri(),
+        "report_path": str((run_dir / "report.html").resolve()),
     }
 
 
@@ -144,10 +147,13 @@ def write_view(run_dirs: list[Path], out: Path) -> Path:
     if not 1 <= len(run_dirs) <= 2:
         raise StoreError("the viewer shows one run, or two side by side")
     views = [view_data(directory) for directory in run_dirs]
-    if len(views) == 2 and len(views[0]["frame_times"]) != len(views[1]["frame_times"]):
+    if len(views) == 2 and views[0]["frame_times"] != views[1]["frame_times"]:
         raise StoreError(
             "the two runs do not share a timeline (different window or step), so they cannot be shown together"
         )
+    for view in views:  # a link relative to the page, so the page holds no absolute path and can move with its runs
+        relative = os.path.relpath(view.pop("report_path"), out.resolve().parent)
+        view["report"] = "/".join(quote(part) for part in Path(relative).parts)
     page = resources.files("simorbital").joinpath("viewer.html").read_text(encoding="utf-8")
     data = json.dumps(views, separators=(",", ":"), allow_nan=False).replace(
         "<", "\\u003c"

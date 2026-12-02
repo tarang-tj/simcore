@@ -6,6 +6,7 @@ Each function returns (title, columns, rows) for ``sim.table``. They describe on
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import UTC
 
 import numpy as np
 import numpy.typing as npt
@@ -24,6 +25,11 @@ MAX_PASS_ROWS = 300
 MAX_NAMES_SHOWN = 12
 FIRST_DAY_SECONDS = 86400.0
 MAX_TEXT = 200  # the core's limit on a table cell or title
+
+
+def utc_text(sim: Simulation, seconds: float) -> str:
+    """A moment of the run as UTC text, whatever zone the scenario's start time was written in."""
+    return f"{sim.datetime_at(seconds).astimezone(UTC):%Y-%m-%d %H:%M:%S}"
 
 
 def short(text: str) -> str:
@@ -103,8 +109,8 @@ def pass_table(
     rows: Rows = [
         [
             short(name),
-            f"{sim.datetime_at(one.rise_seconds):%Y-%m-%d %H:%M:%S}",
-            f"{sim.datetime_at(one.set_seconds):%Y-%m-%d %H:%M:%S}",
+            utc_text(sim, one.rise_seconds),
+            utc_text(sim, one.set_seconds),
             one.duration_seconds / 60.0,
             one.peak_elevation_deg,
             "yes" if one.cut_by_window else "no",
@@ -126,7 +132,9 @@ def element_age_table(sats: Sequence[Satrec], names: Sequence[str], sim: Simulat
         ((sim.start - epoch_of(sat)).total_seconds() / 86400.0, name, epoch_of(sat))
         for sat, name in zip(sats, names, strict=True)
     )[::-1]
-    rows: Rows = [[short(name), f"{epoch:%Y-%m-%d %H:%M}", age] for age, name, epoch in aged[:MAX_GRID_ROWS]]
+    rows: Rows = [
+        [short(name), f"{epoch.astimezone(UTC):%Y-%m-%d %H:%M}", age] for age, name, epoch in aged[:MAX_GRID_ROWS]
+    ]
     title = "Element sets used, oldest first"
     if len(aged) > MAX_GRID_ROWS:
         title += f" (the {MAX_GRID_ROWS} oldest of {len(aged):,})"

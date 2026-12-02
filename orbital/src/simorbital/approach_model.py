@@ -12,7 +12,7 @@ from simcore.errors import ModelError
 from simcore.model import Model, register
 
 from .constellation import Fleet, element_key, fleet_for_check, fleet_for_run, tle_fleet
-from .details import element_age_table, short
+from .details import element_age_table, short, utc_text
 from .frames import julian_date
 from .model import metric, refuse_if_too_large
 from .propagate import positions_teme
@@ -111,7 +111,7 @@ class CloseApproach(Model[ApproachInputs]):
                     short(names[one.first]),
                     short(names[one.second]),
                     "catalog" if one.second >= len(members.sats) else "constellation",
-                    f"{sim.datetime_at(one.seconds):%Y-%m-%d %H:%M:%S}",
+                    utc_text(sim, one.seconds),
                     one.distance_km,
                 ]
                 for one in found[:MAX_ROWS_SHOWN]

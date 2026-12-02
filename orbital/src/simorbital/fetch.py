@@ -16,7 +16,8 @@ import urllib.error
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import urlsplit
+from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import yaml
 from simcore.errors import SimcoreError
@@ -28,26 +29,55 @@ TIMEOUT_SECONDS = 30.0
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
+def _allowed(url: str, local_ok: bool) -> bool:
+    parts = urlsplit(url)
+    return parts.scheme == "https" or (local_ok and parts.scheme == "http" and parts.hostname in LOCAL_HOSTS)
+
+
+class _SameRules(urllib.request.HTTPRedirectHandler):
+    """A redirect is followed only to an address the first request would have been allowed to use."""
+
+    def __init__(self, local_ok: bool) -> None:
+        self.local_ok = local_ok
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
+        if not _allowed(newurl, self.local_ok):
+            raise FetchError(f"the address redirects to '{newurl}', which is not https, so it was not followed")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class FetchError(SimcoreError):
     """The elements could not be fetched or are not usable. The message says which."""
 
 
 def fetch_tle(url: str, out: Path, *, now: datetime | None = None) -> dict[str, object]:
     """Download ``url`` to ``out`` and write ``out`` + '.source.yaml'. Returns what was recorded."""
-    parts = urlsplit(url)
-    local = parts.hostname in LOCAL_HOSTS
-    if parts.scheme != "https" and not (parts.scheme == "http" and local):
+    try:
+        parts = urlsplit(url)
+        local = parts.hostname in LOCAL_HOSTS
+        port_ok = parts.port is None or parts.port > 0
+    except ValueError:
+        raise FetchError(f"'{url}' is not an address this can fetch") from None
+    if not _allowed(url, local) or not port_ok or " " in url:
         raise FetchError(f"the address must start with https:// (got '{url}')")
     if parts.username or parts.password:
         raise FetchError("the address must not carry a user name or password; they would be written to the source file")
     request = urllib.request.Request(url, headers={"User-Agent": "simcore-orbital"})
+    opener = urllib.request.build_opener(_SameRules(local))
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 - scheme checked above
+        with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             body = response.read(MAX_BYTES + 1)
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise FetchError(f"could not fetch {url}: {getattr(exc, 'reason', exc)}") from None
+            expected = response.headers.get("Content-Length")
+    except FetchError:
+        raise
+    except Exception as exc:  # the network fails in many ways; none of them should show a stack trace
+        raise FetchError(
+            f"could not fetch {url}: {getattr(exc, 'reason', None) or exc or type(exc).__name__}"
+        ) from None
     if len(body) > MAX_BYTES:
         raise FetchError(f"the file at {url} is larger than {MAX_BYTES:,} bytes; fetch a smaller group")
+    if expected is not None and expected.isdigit() and int(expected) != len(body):
+        raise FetchError(f"the download from {url} stopped early ({len(body):,} of {int(expected):,} bytes); try again")
     try:
         text = body.decode("ascii")
     except UnicodeDecodeError:
@@ -55,6 +85,11 @@ def fetch_tle(url: str, out: Path, *, now: datetime | None = None) -> dict[str, 
     sets = parse_tle_text(text, source=url)  # raises TleError, naming the line, if this is not a TLE file
     epochs = sorted(epoch_of(satrec_from_tle(one)) for one in sets)
     fetched = (now or datetime.now(UTC)).replace(microsecond=0)
+    # a query string often carries a key or a token, so the record keeps the address without it
+    origin = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    note = f"{len(sets)} objects; element dates {epochs[0]:%Y-%m-%d} to {epochs[-1]:%Y-%m-%d}"
+    if parts.query:
+        note += "; the address had a query string, which is not recorded"
     record: dict[str, object] = {
         "file": out.name,
         "sha256": hashlib.sha256(body).hexdigest(),
@@ -62,13 +97,7 @@ def fetch_tle(url: str, out: Path, *, now: datetime | None = None) -> dict[str, 
         "oldest_element_date": epochs[0].isoformat(),
         "newest_element_date": epochs[-1].isoformat(),
         "data_sources": [
-            {
-                "name": out.stem,
-                "kind": "real",
-                "origin": url,
-                "fetched_at": fetched.isoformat(),
-                "note": f"{len(sets)} objects; element dates {epochs[0]:%Y-%m-%d} to {epochs[-1]:%Y-%m-%d}",
-            }
+            {"name": out.stem, "kind": "real", "origin": origin, "fetched_at": fetched.isoformat(), "note": note}
         ],
     }
     try:

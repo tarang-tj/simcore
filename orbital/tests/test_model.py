@@ -268,3 +268,14 @@ def test_two_satellites_give_twice_the_contact_of_one(write_scenario: ScenarioWr
     two = metrics(write_scenario({"inputs": pair}, name="two-sats.yaml"))[0]
     assert two["station_contact_minutes_per_day"] == pytest.approx(2 * one["station_contact_minutes_per_day"], rel=0.08)
     assert two["station_longest_wait_minutes"] == pytest.approx(one["station_longest_wait_minutes"] / 2, rel=0.12)
+
+
+def test_an_object_that_comes_down_in_the_window_is_refused_by_validate(
+    write_scenario: ScenarioWriter, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    line1, line2 = verification_tle("28872")  # a rocket body dated 2005-11-29 that decays within the hour
+    text = f"R/B\n{line1}\n{line2}\n"
+    path = without_walker_fields(tle_scenario(write_scenario, tmp_path, "2005-11-29T01:00:00Z", text=text))
+    assert main(["validate", str(path)]) == 2
+    said = capsys.readouterr().err
+    assert "R/B:" in said and ("decayed" in said or "re-entered" in said)

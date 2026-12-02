@@ -271,12 +271,12 @@ M_ORBITAL += [
 M_ORBITAL += [
  ('coverage.py', '    above = (upward >= 0.0) & (upward * upward >= (sine * sine) * distance2)', '    above = upward * upward >= (sine * sine) * distance2', 'satellites below the horizon counted as in view'),
  ('coverage.py', 'distance2 = np.einsum("stk,stk->st", ecef_km, ecef_km) - 2.0 * (ecef_km @ site) + float(site @ site)', 'distance2 = np.einsum("stk,stk->st", ecef_km, ecef_km)', 'range measured from the centre of the Earth'),
- ('fetch.py', '    if parts.scheme != "https" and not (parts.scheme == "http" and local):', '    if False:', 'any address scheme fetched'),
+ ('fetch.py', '    if not _allowed(url, local) or not port_ok or " " in url:', '    if False:', 'any address scheme fetched'),
  ('fetch.py', '    if parts.username or parts.password:', '    if False:', 'a password in the address is recorded'),
  ('fetch.py', '    sets = parse_tle_text(text, source=url)', '    sets = parse_tle_text(ELEMENT_FREE, source=url) if False else []', 'a page that is not a TLE file is saved'),
  ('fetch.py', '    fetched = (now or datetime.now(UTC)).replace(microsecond=0)', '    fetched = datetime(2000, 1, 1, tzinfo=UTC)', 'fetch date not recorded'),
  ('fetch.py', 'headers={"User-Agent": "simcore-orbital"}', 'headers={}', 'default client name sent'),
- ('details.py', '    )[::-1]\n    rows: Rows = [[short(name), f"{epoch', '    )\n    rows: Rows = [[short(name), f"{epoch', 'element ages listed newest first'),
+ ('details.py', '    )[::-1]\n    rows: Rows = [', '    )\n    rows: Rows = [', 'element ages listed newest first'),
  ('model.py', '            if any(plane == 0 for plane in fleet.planes):', '            if False:', 'element ages not shown for a TLE constellation'),
 ]
 # The viewer
@@ -287,8 +287,18 @@ M_ORBITAL += [
  ('view.py', '        count[out] = 0\n', '', 'a station in an outage drawn as in contact'),
  ('view.py', '"\\\\u003c"', '"<"', 'a scenario name can close the script block'),
  ('view.py', '    if results["scenario"]["model"] != MODEL:', '    if False:', 'the viewer accepts a run of another model'),
- ('view.py', 'if len(views) == 2 and len(views[0]["frame_times"]) != len(views[1]["frame_times"]):', 'if False:', 'two runs with different timelines shown together'),
+ ('view.py', 'if len(views) == 2 and views[0]["frame_times"] != views[1]["frame_times"]:', 'if False:', 'two runs with different timelines shown together'),
  ('view.py', 'in_view(ecef, lat, lon, 0.0, inputs.min_elevation_deg, present) > 0', 'in_view(ecef, lat, lon, 0.0, 0.0, present) > 0', 'the picture ignores the elevation mask'),
+]
+# Second review (plans/reports/code-reviewer-261202-1215-residuals-rereview.md)
+M_ORBITAL += [
+ ('fetch.py', '        if not _allowed(newurl, self.local_ok):', '        if False:', 'a redirect to a plain http address is followed'),
+ ('fetch.py', '    if expected is not None and expected.isdigit() and int(expected) != len(body):', '    if False:', 'a download cut short is saved as complete'),
+ ('fetch.py', '    origin = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))', '    origin = url', 'a key in the address is written to the record'),
+ ('details.py', '    return f"{sim.datetime_at(seconds).astimezone(UTC):%Y-%m-%d %H:%M:%S}"', '    return f"{sim.datetime_at(seconds):%Y-%m-%d %H:%M:%S}"', 'local times labelled UTC in the report'),
+ ('view.py', '.astimezone(UTC).strftime("%Y-%m-%d %H:%M")', '.strftime("%Y-%m-%d %H:%M")', 'local times labelled UTC in the viewer'),
+ ('view.py', '        relative = os.path.relpath(view.pop("report_path"), out.resolve().parent)', '        relative = view.pop("report_path")', 'an absolute path is written into the page'),
+ ('model.py', '            positions_teme(sat, jd, fraction0 + seconds / 86400.0, name)\n', '            pass\n', 'validate does not notice an object that comes down'),
 ]
 
 

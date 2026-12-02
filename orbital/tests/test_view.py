@@ -91,7 +91,8 @@ def test_the_page_stands_alone_and_two_runs_go_side_by_side(
     assert "http://" not in page and "https://" not in page  # nothing is loaded from outside
     data = json.loads(page[page.index("const VIEWS = ") + 14 : page.index(";\nconst RED")])
     assert [view["name"] for view in data] == ["one", "two </script><script>alert(1)"]
-    assert data[0]["report"].startswith("file://") and data[0]["report"].endswith("/report.html")
+    assert data[0]["report"] == f"runs/{first.name}/report.html"  # relative to the page: no absolute path in it
+    assert str(tmp_path) not in page
 
 
 def test_runs_the_viewer_cannot_draw_are_refused_plainly(
@@ -132,3 +133,17 @@ def test_a_run_that_no_longer_reproduces_is_not_drawn(
     monkeypatch.setattr(view_module, "run_replication", drifted)
     with pytest.raises(SimcoreError, match="no longer gives the stored numbers"):
         view_data(folder)
+
+
+def test_times_are_shown_in_utc_whatever_zone_the_window_start_is_written_in(
+    write_scenario: ScenarioWriter, tmp_path: Path
+) -> None:
+    inputs = {**PAIR, **MID}
+    west = {"inputs": inputs, "name": "west", "window": {"start": "2027-02-28T16:00:00-08:00"}}
+    result = run_monte_carlo(load_scenario(write_scenario(west, name="west.yaml")))
+    view = view_data(save_run(result, tmp_path / "runs"))
+    assert view["frame_times"][0] == "2027-03-01 00:00"  # 16:00 at -08:00 is midnight UTC
+    passes = next(table for table in result.replications[0].tables if table.title.startswith("Passes over"))
+    same = run_monte_carlo(load_scenario(write_scenario({"inputs": inputs, "name": "utc"}, name="utc.yaml")))
+    in_utc = next(table for table in same.replications[0].tables if table.title.startswith("Passes over"))
+    assert passes.rows == in_utc.rows and passes.rows[0][1].startswith("2027-03-01 ")

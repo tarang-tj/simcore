@@ -31,7 +31,18 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802 - the name the standard library calls
         type(self).seen_agent = self.headers.get("User-Agent")
-        body = PAGES.get(self.path)
+        if self.path.startswith("/hop?to="):
+            self.send_response(302)
+            self.send_header("Location", self.path[8:])
+            self.end_headers()
+            return
+        if self.path == "/short.tle":
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(PAGES["/good.tle"]) + 50))
+            self.end_headers()
+            self.wfile.write(PAGES["/good.tle"])
+            return
+        body = PAGES.get(self.path.split("?")[0])
         self.send_response(200 if body is not None else 404)
         self.end_headers()
         self.wfile.write(body or b"")
@@ -93,3 +104,33 @@ def test_the_command_reports_what_it_saved(server: str, tmp_path: Path, capsys: 
     assert main(["fetch-tle", f"{server}/page.html", "--out", str(tmp_path / "bad.tle")]) == 2
     assert "error:" in capsys.readouterr().err and not (tmp_path / "bad.tle").exists()
     assert main(["fetch-tle", f"{server}/good.tle", "--out", str(tmp_path / "no" / "dir" / "x.tle")]) == 2
+
+
+def test_redirects_keep_to_the_same_rules_and_odd_addresses_are_plain_errors(server: str, tmp_path: Path) -> None:
+    out = tmp_path / "x.tle"
+    assert fetch_tle(f"{server}/hop?to=/good.tle", out)["objects"] == 1  # a redirect on the same local server is fine
+    out.unlink()
+    (tmp_path / "x.tle.source.yaml").unlink()
+    for target in ("http://example.com/elements.tle", "ftp://example.com/elements.tle"):
+        with pytest.raises(FetchError, match="redirects to .* which is not https"):
+            fetch_tle(f"{server}/hop?to={target}", out)
+    with pytest.raises(FetchError, match="not allowed"):  # the standard library refuses this one itself
+        fetch_tle(f"{server}/hop?to=file:///etc/hosts", out)
+    for bad in (
+        "https://example.com:0/x.tle",
+        "https://example.com/a b.tle",
+        "https://[bad/x.tle",
+        "https://x:99999/x",
+    ):
+        with pytest.raises(FetchError):
+            fetch_tle(bad, out)
+    with pytest.raises(FetchError, match="stopped early"):
+        fetch_tle(f"{server}/short.tle", out)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_key_in_the_address_is_not_written_to_the_record(server: str, tmp_path: Path) -> None:
+    record = fetch_tle(f"{server}/good.tle?apikey=SECRET123", tmp_path / "k.tle")
+    (source,) = record["data_sources"]  # type: ignore[misc]
+    assert source["origin"] == f"{server}/good.tle" and "not recorded" in source["note"]
+    assert "SECRET123" not in (tmp_path / "k.tle.source.yaml").read_text(encoding="utf-8")

@@ -156,7 +156,7 @@ The master prompt requires `DEPENDENCIES.md` with every license before installin
 
 ## 10. Phases (from the master prompt, unchanged)
 
-Status on 2026-12-02: Phases 1, 2 and 3 are built (sections 11, 12 and 13). TJ said "finish residuals" over the list of open decisions, which I read as: take the defaults and go on to Phase 3. Phase 4 (the private factory repo) has not started and waits for his word. Earlier status, kept for the record: Phase 1 and Phase 2 are built (sections 11 and 12). TJ said "handle all residuals", which I read as approval of Phase 1 and the go-ahead for Phase 2 on the defaults in section 9. Phase 3 has not started and waits for approval of the Pacific Northwest example.
+Status on 2026-12-02: Phases 1, 2 and 3 are built (sections 11, 12 and 13). TJ said "finish residuals" over the list of open decisions, which I read as: take the defaults and go on to Phase 3. Phase 4 was then built too, on his "/goal finish all residuals including phase 4" (section 14). Phase 5 has not started. Earlier status, kept for the record: Phase 1 and Phase 2 are built (sections 11 and 12). TJ said "handle all residuals", which I read as approval of Phase 1 and the go-ahead for Phase 2 on the defaults in section 9. Phase 3 has not started and waits for approval of the Pacific Northwest example.
 
 | Phase | Deliverable | Stop and show |
 |---|---|---|
@@ -269,7 +269,7 @@ Risk set, seed 20261202, 30 runs each, a year as 13 sampled days (medians; `runs
 | Plane 2 late 90 days | 0.2467 | 308 | 765.3 | 175 | e90d2fd64393 |
 | Plane 2 late 180 days | 0.2318 | 308 | 730.5 | 175 | cedb8fc25660 |
 
-One-day outage pair: Bothell contact 800.8 to 400.3 minutes, longest wait 9 to 722.8 minutes, grid unchanged. Close approaches against the synthetic sample, one day: closest median 3.58 km (10th to 90th 1.33 to 5.45, worst run 0.94), 21 pairs and 32 passes inside 25 km. These describe made-up debris only. The reports were made while README.md had uncommitted edits, so they are marked "with uncommitted changes".
+One-day outage pair: Bothell contact 800.75 to 400.25 minutes, longest wait 9 to 722.75 minutes, grid unchanged. Close approaches against the synthetic sample, one day: closest median 3.58 km (10th to 90th 1.33 to 5.45, worst run 0.94), 21 pairs and 32 passes inside 25 km. These describe made-up debris only. The reports were made while README.md had uncommitted edits, so they are marked "with uncommitted changes".
 
 Not done, against the build prompt:
 
@@ -280,4 +280,26 @@ Not done, against the build prompt:
 - **Docker**: the Dockerfile is still unbuilt. Docker is not installed here.
 
 Left as they are from the review, on purpose: first and last samples count as passes, and a pair that stays close is counted once per orbit (said in the README and on the metric); `better: higher` on closest distance (the worst run is the informative one); a dotted key in a scenario can hide a difference on the comparison page; 20 of the reviewer's own mutants were not individually rerun after the tests were strengthened.
+
+## 14. Residuals closed and Phase 4 (2026-12-02, on "finish all residuals including phase 4")
+
+| Residual from section 13 | State |
+|---|---|
+| Phase 4, factory twin minimum path | Built in the private repo `~/dev/factory-twin` (no remote; its gate fails if one is added). Log ingest from CSV and Excel, data quality report, line built from logs with a source on every value, replay validation on two synthetic factories. Details and results in that repo's README and LIMITATIONS |
+| TLE download with fetch date | `simorbital fetch-tle <https URL> --out file`; writes the file and a source record. Reports list every element set read from a file with its age |
+| Web interface | `simorbital view`: one self-contained page with a map, a globe, a timeline and two runs side by side. **Not** the React, TypeScript and FastAPI application the build prompt names: no build step, no server, no coastlines. It was checked by rendering in headless Chrome once and by tests on its data; nobody has clicked through it |
+| 500 satellites over 90 days | Timed: 39 seconds for 5 runs with 9 sampled days and a 120-second step, after the elevation test was rewritten (stored results unchanged, about twice as fast). The reviewer reran it at 39.1 seconds |
+| LIMITATIONS.md | Written for the orbital side and the core; the factory repo has its own |
+| Second review of the Phase 3 fixes | Done: `plans/reports/code-reviewer-261202-1215-residuals-rereview.md`. All twelve earlier findings fixed (M2 partly: the 200,000 close-pass limit is still found during a run, not at validate). Four new Medium findings, all fixed: times labelled UTC that were in the window's own zone, download failures and redirects, a stale README, and an untested pre-run check |
+| Docker | **Not done.** Docker is not installed and installing it is a download and a system change that needs TJ. The Dockerfile is unverified and does not yet copy LIMITATIONS.md or install the factory twin (which must never go in a public image) |
+
+How it was checked at the end: `bash scripts/gate.sh` 8 PASS (core 232 tests, orbital 116); `scripts/mutate.py` core 135 of 135, orbital 112 of 112; factory-twin gate 5 PASS (71 tests), 49 of 49 breakages caught.
+
+Factory review (`~/dev/factory-twin/plans/reports/code-reviewer-261202-1215-factory-phase4.md`): five High findings, all fixed with tests (a routing cut short by unquoted commas gave a wrong replay with 0 percent error; odd numerals crashed with exit 3; shift hours followed a timestamp's zone offset; jobs already on the line were ignored; utilization could be 3,600). The review also showed the synthetic validation is narrower than the first README said, and that README now says so: generator and twin share every structural assumption, the recovered cycle times are trivially exact, and the week's 7.9 percent lead time error is a bias. **No real factory log has been replayed.**
+
+Still open, and whose move it is:
+
+- TJ: install Docker if a container matters; give the real Pacific Northwest question; say whether MIT stands; approve Phase 5 (what-if tools, bullwhip view) and Phase 6 (fresh-clone test).
+- Not built: the React application and local API, coastlines on the map, the factory screens (editable table, flow diagram, Gantt, delete-all-data), what-if tools.
+- Not re-reviewed: the fixes made after the second review, in either repo. The reviewers' own extra breakages (52 in the factory twin, 11 in the viewer and download code) were not all rerun; the ones tied to a finding have tests.
 
