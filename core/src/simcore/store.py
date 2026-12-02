@@ -225,8 +225,8 @@ def read_meta(directory: Path) -> dict[str, Any]:
     return {str(key): value for key, value in meta.items()}
 
 
-def replay(directory: Path) -> ReplayOutcome:
-    """Check a stored run's files, rerun its scenario, and say whether the results are identical."""
+def read_run(directory: Path) -> tuple[dict[str, Any], dict[str, bytes]]:
+    """(run.json, the four stored files) of a run folder, after checking no file was edited since the run."""
     meta = read_meta(directory)
     stored = {name: _read(directory, name) for name in HASHED_FILES}
     for name, data in stored.items():
@@ -234,6 +234,12 @@ def replay(directory: Path) -> ReplayOutcome:
             raise StoreError(f"{name} was changed after the run (its hash no longer matches {META_FILE})")
     if meta["files"][RESULTS_FILE] != meta["results_sha256"]:
         raise StoreError(f"{META_FILE} disagrees with itself about the results hash")
+    return meta, stored
+
+
+def replay(directory: Path) -> ReplayOutcome:
+    """Check a stored run's files, rerun its scenario, and say whether the results are identical."""
+    meta, stored = read_run(directory)
 
     try:
         text = stored[SCENARIO_FILE].decode("utf-8")

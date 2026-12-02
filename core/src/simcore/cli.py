@@ -1,4 +1,4 @@
-"""Command line: validate a scenario, run it, replay a stored run, list models.
+"""Command line: validate a scenario, run it, replay a stored run, compare runs, list models.
 
 Exit codes: 0 done, 1 a replay did not match, 2 a problem the user can fix (shown in
 plain words, never a stack trace), 3 an unexpected internal error.
@@ -12,9 +12,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .charts import format_number
-from .errors import ScenarioError, SimcoreError
+from .compare import compare_html, compare_text, load_runs
+from .errors import ScenarioError, SimcoreError, StoreError
 from .model import get_model, known_models
-from .montecarlo import MonteCarloResult, run_monte_carlo
+from .montecarlo import MonteCarloResult, check_model, run_monte_carlo
 from .report import SMALL_STUDY
 from .scenario import load_scenario
 from .store import REPORT_FILE, prepare_store, replay, save_run
@@ -41,16 +42,28 @@ def _run(args: argparse.Namespace) -> int:
         return 0
     if args.command == "validate":
         loaded = load_scenario(args.scenario)
+        check_model(loaded)
         print(f"{args.scenario.name}: valid ({loaded.scenario.monte_carlo.runs} runs of {loaded.scenario.model})")
         return 0
     if args.command == "run":
         loaded = load_scenario(args.scenario)
+        check_model(loaded)
         prepare_store(args.out)  # find out now, not after the whole study, that the results cannot be saved
         result = run_monte_carlo(loaded)
         directory = save_run(result, args.out)
         _print_summary(result)
         print(f"saved to {directory}")
         print(f"report: {directory / REPORT_FILE}")
+        return 0
+    if args.command == "compare":
+        runs = load_runs(args.run_dirs)
+        page = compare_html(runs)
+        try:
+            args.out.write_text(page, encoding="utf-8")
+        except OSError as exc:
+            raise StoreError(f"could not write {args.out}: {exc.strerror or exc}") from None
+        print(compare_text(runs), end="")
+        print(f"comparison page: {args.out}")
         return 0
     outcome = replay(args.run_dir)
     for note in outcome.notes:
@@ -74,6 +87,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     run.add_argument("--out", type=Path, default=Path("runs"), help="where run folders are kept (default: runs)")
     again = commands.add_parser("replay", help="rerun a stored run and compare the results")
     again.add_argument("run_dir", type=Path)
+    versus = commands.add_parser("compare", help="put two or more stored runs side by side; the first is the baseline")
+    versus.add_argument("run_dirs", type=Path, nargs="+", metavar="run_dir")
+    versus.add_argument(
+        "--out", type=Path, default=Path("compare.html"), help="the page to write (default: compare.html)"
+    )
     args = parser.parse_args(argv)
 
     try:

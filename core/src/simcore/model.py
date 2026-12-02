@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
+from datetime import datetime
 from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any, ClassVar
@@ -43,6 +44,13 @@ class Model[InputsT: BaseModel](ABC):
     @abstractmethod
     def run(self, sim: Simulation, inputs: InputsT, files: Mapping[str, Path]) -> Mapping[str, float]:
         """Run once and return one finite number for every declared metric."""
+
+    def check(self, start: datetime, duration_seconds: float, inputs: InputsT, files: Mapping[str, Path]) -> None:
+        """Raise ModelError for anything ``run`` would refuse whatever the seed (a study too large, a stale file).
+
+        Called once when a scenario is validated or about to run, so the problem shows before run 0.
+        """
+        return None
 
 
 ModelType = type[Model[Any]]

@@ -15,6 +15,7 @@ from typing import Any
 
 from .charts import esc, format_number, histogram
 from .schema import Scenario
+from .tables import tables_html
 
 SMALL_STUDY = 30  # below this the 10th and 90th percentiles rest on very few runs
 
@@ -23,6 +24,7 @@ body{font:16px/1.5 Georgia,'Times New Roman',serif;color:#111;background:#fff;ma
 margin:40px auto;padding:0 24px}
 h1{font-size:28px;margin:0 0 4px}
 h2{font-size:18px;margin:34px 0 8px;border-bottom:1px solid #111;padding-bottom:4px}
+h3{font-size:15px;margin:22px 0 6px}
 .sub{color:#444;margin:0 0 18px}.note{margin:0 0 6px}.warn{border-left:3px solid #b00020;padding-left:10px}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:7px 10px 7px 0;vertical-align:top;border-bottom:1px solid #ddd}
@@ -182,6 +184,7 @@ def render_html(results: Mapping[str, Any], scenario: Scenario, meta: Mapping[st
         + "".join(notes)
         + "<h2>Results</h2>"
         + _table(["Measure", "Median", "10th to 90th percentile", "Worst case", "Spread"], _results_rows(results))
+        + (tables_html(results["tables"]) if "tables" in results else "")
         + f"<h2>Assumptions</h2>{assumptions}"
         + f"<h2>Data sources</h2>{sources}"
         + "<h2>How to trace this report</h2>"

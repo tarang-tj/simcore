@@ -63,3 +63,26 @@ def histogram(values: Sequence[float], summary: Mapping[str, Any]) -> str:
         "</svg>",
     ]
     return "".join(parts)
+
+
+def range_bar(low: float, high: float, p10: float, p90: float, median: float) -> str:
+    """One run's 10th to 90th percentile band and median on an axis from ``low`` to ``high``.
+
+    Every row of a comparison uses the same axis, so the bars can be read against each other.
+    """
+    width, height, pad = 220, 18, 4
+    span = high - low
+    if span <= 0:
+        return ""
+
+    def x(value: float) -> float:
+        return pad + (value - low) / span * (width - 2 * pad)
+
+    return (
+        f'<svg viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" '
+        'aria-label="Shading is the 10th to 90th percentile, the line is the median">'
+        f'<line class="axis" x1="{pad}" x2="{width - pad}" y1="{height - 2}" y2="{height - 2}"/>'
+        f'<rect class="band" x="{x(p10):.1f}" y="3" width="{max(x(p90) - x(p10), 1.0):.1f}" height="{height - 6}"/>'
+        f'<line class="median" x1="{x(median):.1f}" x2="{x(median):.1f}" y1="1" y2="{height - 2}"/>'
+        "</svg>"
+    )

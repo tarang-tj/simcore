@@ -20,6 +20,7 @@ from .rng import Stream, derive_seed
 from .scenario import LoadedScenario
 from .schema import ChoiceVary, NormalVary, UniformVary
 from .stats import Summary, summarize
+from .tables import Table, checked_tables, tables_json
 
 RESULTS_SCHEMA_VERSION = 1
 
@@ -30,6 +31,7 @@ class Replication:
     seed: int
     varied: dict[str, Any]
     metrics: dict[str, float]
+    tables: tuple[Table, ...] = ()  # kept for run 0 only
 
 
 @dataclass(frozen=True)
@@ -111,6 +113,7 @@ def run_replication(loaded: LoadedScenario, index: int) -> Replication:
         start=loaded.scenario.window.start,
         duration_seconds=loaded.scenario.window.duration_seconds,
         seed=seed,
+        keep_tables=index == 0,
     )
     try:
         raw = loaded.model().run(sim, inputs, loaded.file_paths())
@@ -120,7 +123,17 @@ def run_replication(loaded: LoadedScenario, index: int) -> Replication:
         raise ModelError(
             f"model '{loaded.model.name}' failed in run {index} (seed {seed}): {type(exc).__name__}: {exc}"
         ) from exc
-    return Replication(index, seed, varied, _checked_metrics(loaded.model, raw, index))
+    tables = checked_tables(loaded.model.name, sim.tables)  # empty after run 0: the run was told not to keep any
+    return Replication(index, seed, varied, _checked_metrics(loaded.model, raw, index), tables)
+
+
+def check_model(loaded: LoadedScenario) -> None:
+    """Let the model refuse, before run 0, what it would refuse in every run."""
+    window = loaded.scenario.window
+    try:
+        loaded.model().check(window.start, window.duration_seconds, loaded.inputs, loaded.file_paths())
+    except SimcoreError as exc:
+        raise ModelError(str(exc)) from None
 
 
 def run_monte_carlo(loaded: LoadedScenario, *, progress: Callable[[int, int], None] | None = None) -> MonteCarloResult:
@@ -140,7 +153,7 @@ def run_monte_carlo(loaded: LoadedScenario, *, progress: Callable[[int, int], No
 def results_dict(result: MonteCarloResult) -> dict[str, Any]:
     """Everything a run produced, and nothing that changes between identical runs (no clock, no paths)."""
     scenario = result.loaded.scenario
-    return {
+    out: dict[str, Any] = {
         "schema_version": RESULTS_SCHEMA_VERSION,
         "scenario": {
             "name": scenario.name,
@@ -171,6 +184,10 @@ def results_dict(result: MonteCarloResult) -> dict[str, Any]:
             for name, s in result.summary.items()
         },
     }
+    first = result.replications[0]
+    if first.tables:  # absent when a model adds none, so older results keep their hash
+        out["tables"] = {"run": first.index, "seed": str(first.seed), "items": tables_json(first.tables)}
+    return out
 
 
 def results_bytes(results: Mapping[str, Any]) -> bytes:

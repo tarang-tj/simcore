@@ -26,6 +26,7 @@ class Simulation:
         duration_seconds: float,
         seed: int,
         max_events: int = DEFAULT_MAX_EVENTS,
+        keep_tables: bool = True,
     ) -> None:
         if start.utcoffset() is None:
             raise SimulationError("the start time needs a time zone")
@@ -40,6 +41,8 @@ class Simulation:
         self._streams: dict[str, Stream] = {}
         self._max_events = max_events
         self._style: str | None = None  # 'events' or 'steps': a run uses one, never both
+        self.tables: list[tuple[object, object, object]] = []  # checked by the Monte Carlo runner
+        self.keep_tables = keep_tables  # False in every run but the first: a model can skip the work
 
     def _use(self, style: str) -> None:
         if self._style is not None and self._style != style:
@@ -62,6 +65,11 @@ class Simulation:
         if name not in self._streams:
             self._streams[name] = Stream(derive_seed(self.seed, "stream", name), name)
         return self._streams[name]
+
+    def table(self, title: str, columns: object, rows: object) -> None:
+        """Add a detail table to the report (a pass list, say). Only run 0's tables are kept."""
+        if self.keep_tables:
+            self.tables.append((title, columns, rows))
 
     # Discrete-event style -------------------------------------------------
 
