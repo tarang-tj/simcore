@@ -1,6 +1,6 @@
 """Mutation check: break the code one line at a time and confirm the tests notice.
 
-Run from the repository root:  .venv/bin/python scripts/mutate.py [core] [orbital]
+Run from the repository root:  .venv/bin/python scripts/mutate.py [core] [orbital] [api]
 Each entry is (file under the package's source folder, exact text, replacement, what breaks). Bytecode
 caching is off for every run (a stale .pyc once hid a result). A mutation counts as caught only
 when pytest ran and a test failed (exit code 1 with a FAILED line); a syntax error, an import
@@ -306,8 +306,21 @@ M_ORBITAL += [
  ('approach_model.py', '            positions_teme(sat, jd, fraction0 + seconds / 86400.0, name)  # an object that comes down stops here\n', '            pass\n', 'approach validate does not notice an object that comes down'),
 ]
 
+API = CORE.parent / "api"
+M_API = [
+ ('app.py', '        if path.is_dir() and not path.is_symlink() and (path / META_FILE).is_file()', '        if path.is_dir() and (path / META_FILE).is_file()', 'a linked folder is served as a run'),
+ ('app.py', '            _, stored = read_run(folder(run_id))  # refuses', '            stored = {REPORT_FILE: (folder(run_id) / REPORT_FILE).read_bytes()}  # refuses', 'an edited report is served'),
+ ('app.py', '        data.pop("report_path", None)', '        pass', 'a path on this machine is sent to the page'),
+ ('app.py', '"viewable": scenario["model"] == COVERAGE_MODEL,', '"viewable": True,', 'every run is offered as drawable'),
+ ('app.py', 'FastAPI(title="simcore local API", docs_url=None, redoc_url=None, openapi_url=None)', 'FastAPI(title="simcore local API")', 'the API serves its own documentation pages'),
+]
 
-SUITES = {"core": (CORE, CORE / "src" / "simcore", M), "orbital": (ORBITAL, ORBITAL / "src" / "simorbital", M_ORBITAL)}
+
+SUITES = {
+    "core": (CORE, CORE / "src" / "simcore", M),
+    "orbital": (ORBITAL, ORBITAL / "src" / "simorbital", M_ORBITAL),
+    "api": (API, API / "src" / "simapi", M_API),
+}
 
 
 def check(package: str) -> int:

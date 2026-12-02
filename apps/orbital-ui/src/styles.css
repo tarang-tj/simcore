@@ -1,0 +1,27 @@
+body { font: 16px/1.5 Georgia, "Times New Roman", serif; color: #111; background: #fff; margin: 0; }
+main { max-width: 1240px; margin: 28px auto; padding: 0 20px; }
+h1 { font-size: 24px; margin: 0 0 2px; }
+h2 { font-size: 17px; margin: 0 0 2px; }
+h3 { font-size: 15px; margin: 18px 0 4px; }
+.sub { color: #444; margin: 0 0 10px; font-size: 14px; }
+.warn { border-left: 3px solid #b00020; padding-left: 10px; }
+.mono { font: 12px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; color: #444; }
+.bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; border-top: 1px solid #111; padding: 10px 0; }
+.bar + .bar { border-bottom: 1px solid #111; margin-bottom: 14px; }
+.bar label { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+.bar .grow { flex: 1; min-width: 240px; }
+.bar input[type="range"] { flex: 1; }
+button, select, .button { font: 14px Georgia, serif; padding: 4px 10px; border: 1px solid #111; background: #fff; color: #111; cursor: pointer; text-decoration: none; }
+select { max-width: 420px; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid #b00020; outline-offset: 2px; }
+.clock { font: 14px ui-monospace, Menlo, monospace; min-width: 170px; }
+.runs { display: flex; gap: 28px; flex-wrap: wrap; }
+.run { flex: 1; min-width: 420px; }
+figure { margin: 8px 0; }
+canvas { width: 100%; height: auto; border: 1px solid #ccc; display: block; touch-action: none; }
+figcaption { font-size: 12px; color: #555; margin-top: 3px; }
+.now { font-size: 14px; margin: 4px 0; }
+table { border-collapse: collapse; font-size: 14px; margin: 6px 0; }
+td { padding: 3px 14px 3px 0; border-bottom: 1px solid #ddd; }
+td.num { font-variant-numeric: tabular-nums; }
+footer { margin: 26px 0 20px; color: #555; font-size: 13px; }

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simcore-api"
+version = "0.1.0"
+description = "A local HTTP API over stored simcore runs, for the web interface. It reads runs; it never computes results."
+requires-python = ">=3.12"
+dependencies = ["simcore", "simcore-orbital", "fastapi>=0.110,<1", "uvicorn>=0.30,<1"]
+
+[project.scripts]
+simcore-api = "simapi.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

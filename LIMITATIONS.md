@@ -68,11 +68,15 @@ project with its own limitations file.
 
 ## The interface
 
-- The local viewer (`simorbital view`) draws a map, a globe and a timeline from one run of a
-  stored scenario, and can show two runs side by side. It has no coastlines or imagery: the
-  map shows the latitude and longitude grid, the study's grid points, stations and satellites.
-  It is one self-contained file you open in a browser, written in plain JavaScript; there is no server
-  and it is not a React application.
+- **Web interface** (`apps/orbital-ui`, served by `simcore-api`): React and TypeScript over a local
+  FastAPI program. It draws one run, or two side by side, on a map and a globe with 1:110m coastlines
+  and a shared timeline. It is not hosted, has no accounts, and listens on 127.0.0.1 only.
+- It was type-checked, bundled and looked at once in headless Chrome. It has no automated browser
+  test, and nobody has clicked through it: dragging the globe, the play button and the second-run
+  picker are unverified in a real browser.
+- The picture is the first day of run 0 in sampled moments (at most 288 frames). Satellites are drawn
+  at the point below them. The coastlines are coarse and carry no borders, cities or imagery.
+- The static page from `simorbital view` shows the same data with no server and no coastlines.
 - Reports and comparisons are static pages. Nothing loads from outside.
 
 ## The core

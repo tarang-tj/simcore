@@ -45,7 +45,7 @@ Other commands:
 .venv/bin/simorbital fetch-tle <https URL> --out sats.tle   # download elements and record where and when
 bash scripts/risk_report.sh                               # the risk set below
 bash scripts/gate.sh                                      # lint, format check, strict types, tests
-.venv/bin/python scripts/mutate.py                        # break the code 249 ways; every one must fail a test
+.venv/bin/python scripts/mutate.py                        # break the code 254 ways; every one must fail a test
 ```
 
 ## Worked example: a small constellation over the Pacific Northwest
@@ -205,6 +205,27 @@ A 500-satellite, 90-day study (`orbital/examples/perf-500-sats-90-days.yaml`: 9 
 a two-minute step) took 39 seconds for 5 runs on an Apple M3 laptop on 2026-12-02.
 `LIMITATIONS.md` says what that sampling costs.
 
+## The web interface
+
+```
+.venv/bin/python -m pip install -r api/requirements.lock && .venv/bin/python -m pip install --no-deps -e api
+cd apps/orbital-ui && npm install && npm run bundle && cd ../..
+.venv/bin/simcore-api --runs runs        # then open http://127.0.0.1:8750/
+```
+
+A React and TypeScript page served by a small FastAPI program on this machine only (127.0.0.1).
+Pick a stored coverage run and, if you like, a second one beside it: each gets a map and a globe
+with coastlines, one timeline drives both, and every chart is captioned with its scenario,
+seed, element date and elevation mask. "Open this run's report" shows the stored HTML report and
+"Compare the numbers" the side-by-side comparison. The page computes nothing: the API reads
+stored runs, recomputes run 0 for the picture and refuses to send it if it no longer matches
+the stored numbers. A run id is a folder name directly under the runs folder and nothing else.
+
+`bash scripts/gate-ui.sh` type-checks the page, bundles it and scans the license of every
+installed package. The page was looked at once in headless Chrome; nobody has clicked through
+it, and it has no automated browser test. The static `simorbital view` page needs none of this
+and shows the same picture without coastlines.
+
 ## What this is not
 
 - **Not a flight-safety or conjunction-assessment tool, and not a substitute for operational
@@ -281,9 +302,8 @@ Orbital limits:
   grid is about 111 km north to south; a feature smaller than the spacing can be missed.
 - **A constellation read from a TLE file with a failure case** lists at most 12 dead
   satellites by name in the report; the count is always exact.
-- **The viewer is a picture of one run.** `simorbital view` draws the first day of run 0 on a
-  map and a globe with a timeline. It has no coastlines or imagery (the lines are latitude and
-  longitude), it is one static page in plain JavaScript rather than a web application, and the
+- **The pictures are one run.** Both the web interface and the static `simorbital view` page draw
+  the first day of run 0. Satellites are drawn at the point below them, not at their height. The
   numbers that count are the ones in the report.
 - **Close-approach limits.** One satellite pair is assumed to have at most one closest point
   within two steps, which holds when the step (120 s at most) is far below the orbit period.

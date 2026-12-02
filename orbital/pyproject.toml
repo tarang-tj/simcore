@@ -20,7 +20,7 @@ orbital_close_approach = "simorbital.approach_model:CloseApproach"
 where = ["src"]
 
 [tool.setuptools.package-data]
-simorbital = ["viewer.html"]
+simorbital = ["viewer.html", "py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

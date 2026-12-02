@@ -60,3 +60,40 @@ Listed here before installation. Declared licenses read from the package index f
 | Lima | pulled in by Colima | Apache-2.0 | The VM manager under Colima |
 
 The image itself starts from `python:3.12-slim` (Debian, many licenses, including GPL components of the base system). Nothing in this repository redistributes that image; anyone who publishes one takes on its license notices, including the numpy note above.
+
+## Local API and web interface (added 2026-12-02, after TJ chose to build them)
+
+Listed before installation. Declared licenses are from the package indexes for the versions resolved; the last column is filled in from the shipped license files after installation.
+
+### API (Python, `api/`)
+
+| Package | Version | Declared license | Why it is here | License file checked |
+|---|---|---|---|---|
+| fastapi | 0.165.0 | MIT | The local HTTP API between the interface and the stored runs | text of LICENSE: MIT |
+| starlette | 1.10.0 | BSD-3-Clause | Required by fastapi | text of LICENSE.md: BSD-3-Clause |
+| uvicorn | 0.55.0 | BSD-3-Clause | Serves the API on 127.0.0.1 | text of LICENSE.md: BSD-3-Clause |
+| anyio | 4.16.0 | MIT | Required by starlette | text of LICENSE: MIT |
+| h11 | 0.16.0 | MIT | Required by uvicorn | text of LICENSE.txt: MIT |
+| click | 8.5.1 | BSD-3-Clause | Required by uvicorn | text of LICENSE.txt: BSD-3-Clause |
+| idna | 3.20 | BSD-3-Clause | Required by anyio | text of LICENSE.md: BSD-3-Clause |
+| annotated-doc | 0.0.7 | MIT | Required by fastapi | text of LICENSE: MIT |
+| opentelemetry-api | 1.45.3 | Apache-2.0 | Pulled in by this fastapi/starlette release; nothing here sends telemetry and no exporter is installed | text of LICENSE: Apache-2.0 |
+
+No `httpx`: it needs `certifi` (MPL-2.0). The API tests start the real server and call it with the standard library.
+
+### Web interface (JavaScript, `apps/orbital-ui/`), direct dependencies
+
+| Package | Version | Declared license | Why it is here |
+|---|---|---|---|
+| react, react-dom | 19.3.1 | MIT | The interface |
+| vite | 7.3.8 | MIT | Development server and bundler (development only); see the note on version 8 below |
+| typescript | 7.0.2 | Apache-2.0 | Type checking (development only) |
+| d3-geo | 3.1.2 | ISC | Map and globe projections |
+| topojson-client | 3.1.0 | ISC | Reads the coastline file |
+| world-atlas | 2.0.2 | ISC | Coastlines at 1:110m, made from Natural Earth, which is public domain |
+| @types/react, @types/react-dom, @types/d3-geo, @types/topojson-client, @types/geojson | current | MIT | Type declarations (development only) |
+
+Vite is used without its React plugin (esbuild compiles the JSX), which keeps Babel and its data packages out. Everything these pull in is scanned after installation by `apps/orbital-ui/scripts/licenses.mjs`; its summary is recorded below.
+
+Scan after installation (2026-12-02, `npm run licenses`): 31 packages installed; MIT 22, ISC 6, Apache-2.0 2, BSD-3-Clause 1; every declared license is on the permissive list. **Vite is pinned to 7.3.8 on purpose.** Vite 8.4.1 was tried first and pulls in `lightningcss`, which is MPL-2.0, the same kind of license that ruled out skyfield and newer mypy; the scan caught it, and Vite 7 does not need it. The scan reads declared licenses only; the license files of the 31 packages were not read one by one.
+
