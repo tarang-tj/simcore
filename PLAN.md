@@ -148,15 +148,15 @@ The master prompt requires `DEPENDENCIES.md` with every license before installin
 ## 9. Open questions
 
 1. ~~One repo or two?~~ Two repos, decided 2026-12-02.
-2. MIT or Apache-2.0 for the public repo? Still open. No LICENSE file exists yet; the repo is not public.
+2. ~~MIT or Apache-2.0?~~ MIT, the default named in the build prompt. `LICENSE` added 2026-12-02 after TJ said to finish the open items. Changing it before the repo goes public is one file.
 3. ~~Orbital or factory first?~~ Orbital, the master prompt's order (default taken 2026-12-02).
-4. For the Pacific Northwest worked example: what is being imaged and how often does it need a revisit? Still open. The example uses a stand-in I chose (Walker 24/4/1, 550 km, 53 degrees, 25 degree mask over Washington and Oregon) and says so in the file. Change `orbital/examples/pnw-walker.yaml` when you have the real question.
+4. For the Pacific Northwest worked example: what is being imaged and how often does it need a revisit? Not answered; closed on the default 2026-12-02. The example stays a stand-in I chose (Walker 24/4/1, 550 km, 53 degrees, 25 degree mask over Washington and Oregon) and says so in the file. Change `orbital/examples/pnw-walker.yaml` when you have the real question.
 5. Do you have, or expect to get, any real production logs? If not, the factory twin's replay accuracy stays unproven.
 6. ~~Docker from the start, or after Phase 1?~~ A Dockerfile for the core was added 2026-12-02. It has not been built: Docker is not installed here and the disk has about 5 GB free. Compose and the API come with the UI.
 
 ## 10. Phases (from the master prompt, unchanged)
 
-Status on 2026-12-02: Phase 1 and Phase 2 are built (sections 11 and 12). TJ said "handle all residuals", which I read as approval of Phase 1 and the go-ahead for Phase 2 on the defaults in section 9. Phase 3 has not started and waits for approval of the Pacific Northwest example.
+Status on 2026-12-02: Phases 1, 2 and 3 are built (sections 11, 12 and 13). TJ said "finish residuals" over the list of open decisions, which I read as: take the defaults and go on to Phase 3. Phase 4 (the private factory repo) has not started and waits for his word. Earlier status, kept for the record: Phase 1 and Phase 2 are built (sections 11 and 12). TJ said "handle all residuals", which I read as approval of Phase 1 and the go-ahead for Phase 2 on the defaults in section 9. Phase 3 has not started and waits for approval of the Pacific Northwest example.
 
 | Phase | Deliverable | Stop and show |
 |---|---|---|
@@ -235,3 +235,49 @@ The ranges are narrow because the only random thing is where the constellation s
 Dependency change from the plan: `skyfield` was dropped because it requires `certifi` (MPL-2.0). See DEPENDENCIES.md, including the note on what numpy's Linux wheels bundle.
 
 What Phase 2 did with the design points in section 11: point 2 (input files) is handled inside the model, which names the file it needs and refuses a missing or stale one at run time, not at load. Points 1, 3, 4 and 6 are unchanged and carried to Phase 3: the report still has no grid map or pass list, there is no checkpointing, the window is in days, and runs are sequential (the example takes about 9 seconds). Point 5: the model converts numpy values to Python numbers before returning them.
+
+## 13. Phase 3 as built (risk module, comparison, public README)
+
+Decisions taken on "finish residuals" (2026-12-02), each reversible: MIT license; numpy accepted (note in DEPENDENCIES.md); the two earlier review reports stay in the repo (checked: no home path, name, e-mail or key in them); the Pacific Northwest example stays a labeled illustration.
+
+| Piece | Where | What it does |
+|---|---|---|
+| Failures, late plane, outage, day sampling | `orbital/src/simorbital/risk.py`, `model.py`, `schema.py` | The `risk` block and `sample_every_days` of the coverage model; a `satellites_failed` metric |
+| Close approaches | `screen.py`, `approach_model.py` | Model `orbital.close_approach`: closest distance, pairs and passes under a threshold, against members and a catalog TLE file |
+| Run-0 tables | core `tables.py`, orbital `details.py` | What was broken, grid points, satellites in view by hour, pass list, closest passes. Closes design point 1 of section 11 as tables; there is still no time-series output |
+| Check before run 0 | core `Model.check`, `check_model` | Closes the "validate does not run the model" limit of section 11 for what a model can know in advance |
+| Comparison | core `compare.py`, `simcore compare` | Stored runs side by side, text and HTML, with what differs between scenarios and cautions |
+| Examples | `orbital/examples/risk/`, `pnw-walker-outage.yaml`, `pnw-close-approach.yaml`, `scripts/risk_report.sh` | The year risk set (baseline and six cases), the one-day outage pair, the close-approach example on a labeled synthetic debris sample |
+| Docs | `README.md`, `CONTRIBUTING.md`, `LICENSE` | Worked example with a failure case, how to read the report, what the tool is not |
+
+How it was checked:
+
+- `bash scripts/gate.sh`: 8 PASS (core 232 tests, orbital 103).
+- `.venv/bin/python scripts/mutate.py`: core 135 of 135 caught. Orbital 87 of 88 on the full run; the miss (pass list for a plane not yet launched) was a test that could not fail, the test was rewritten, and that mutation was rerun alone and caught. The full orbital run was not repeated after that one test change.
+- Independent review, `plans/reports/code-reviewer-261202-1045-phase3-risk-compare.md`: four High findings, all fixed (a catalog object dropped because it shared a number with a member; the last step of a window never searched; a TLE-fleet failure study that crashed in run 0; an outage on a sampled day overstated about 28 times, now refused and run on one unsampled day instead). Mediums fixed: M1 to M6, M8, M9. M7 answered by wording on the metric, not by changing its direction. The review ran against a frozen copy; its fixes have not had a second review.
+- The virtual environment was deleted mid-session by a disk clean-up outside this work. It was rebuilt from the two lock files and the gate passed, which is a real run of the setup instructions.
+
+Risk set, seed 20261202, 30 runs each, a year as 13 sampled days (medians; `runs/risk/compare.html`):
+
+| Case | Grid coverage | Longest gap (min) | Bothell contact (min/day) | Bothell longest wait (min) | Results SHA-256 starts |
+|---|---|---|---|---|---|
+| As designed | 0.2615 | 200 | 800.5 | 9 | 9f6084dee634 |
+| 1 percent failed (1 satellite) | 0.2508 | 223 | 775.5 | 26 | 8872163a59cd |
+| 5 percent failed (1 satellite) | 0.2508 | 223 | 775.5 | 26 | f88d23abbfba |
+| 10 percent failed (2 satellites) | 0.2400 | 223 | 750.5 | 26 | ee04e324767c |
+| Plane 2 late 30 days | 0.2565 | 307.5 | 789.0 | 175 | 4612676751fc |
+| Plane 2 late 90 days | 0.2467 | 308 | 765.3 | 175 | e90d2fd64393 |
+| Plane 2 late 180 days | 0.2318 | 308 | 730.5 | 175 | cedb8fc25660 |
+
+One-day outage pair: Bothell contact 800.8 to 400.3 minutes, longest wait 9 to 722.8 minutes, grid unchanged. Close approaches against the synthetic sample, one day: closest median 3.58 km (10th to 90th 1.33 to 5.45, worst run 0.94), 21 pairs and 32 passes inside 25 km. These describe made-up debris only. The reports were made while README.md had uncommitted edits, so they are marked "with uncommitted changes".
+
+Not done, against the build prompt:
+
+- **Web interface** (2D map, 3D globe, timeline, side-by-side view in a browser) and the local API. The comparison is a static page. Nothing of the UI exists.
+- **TLE download from a public source with a cache and fetch date.** Elements are read from a user file only.
+- **500 satellites over 90 days** has not been timed. The risk set (24 satellites, 13 sampled days, 30 runs) takes about 50 seconds a case; elevation geometry is the cost and has an obvious faster form. Phase 6.
+- **LIMITATIONS.md** and the fresh-clone test. Phase 6. The README carries the limits for now.
+- **Docker**: the Dockerfile is still unbuilt. Docker is not installed here.
+
+Left as they are from the review, on purpose: first and last samples count as passes, and a pair that stays close is counted once per orbit (said in the README and on the metric); `better: higher` on closest distance (the worst run is the informative one); a dotted key in a scenario can hide a difference on the comparison page; 20 of the reviewer's own mutants were not individually rerun after the tests were strengthened.
+
