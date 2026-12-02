@@ -7,7 +7,10 @@ name = "simcore-orbital"
 version = "0.1.0"
 description = "Constellation coverage and risk on the simcore core: TLE ingest, SGP4, Walker builder, passes, gaps, failures, close approaches."
 requires-python = ">=3.12"
-dependencies = ["simcore", "sgp4>=2.23,<3", "numpy>=2,<3"]
+dependencies = ["simcore", "sgp4>=2.23,<3", "numpy>=2,<3", "PyYAML>=6.0,<7"]
+
+[project.scripts]
+simorbital = "simorbital.cli:main"
 
 [project.entry-points."simcore.models"]
 orbital_constellation_coverage = "simorbital.model:ConstellationCoverage"
@@ -15,6 +18,9 @@ orbital_close_approach = "simorbital.approach_model:CloseApproach"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+simorbital = ["viewer.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

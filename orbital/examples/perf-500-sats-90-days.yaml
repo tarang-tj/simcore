@@ -1,0 +1,45 @@
+# Performance check: 500 satellites over 90 days on a laptop.
+#
+# A full 90 days at this step is 500 x 64,800 = 32 million satellite positions, eight times what
+# the model holds in memory. So the 90 days are represented by 9 single days, 10 days apart, at a
+# two-minute step. What that costs: nothing between sampled days is seen, every duration is good to
+# about two minutes, and a pass shorter than two minutes can be missed. The design is made up.
+schema_version: 1
+name: Performance check, 500 satellites over 90 days
+model: orbital.constellation_coverage
+seed: 20261202
+window:
+  start: 2027-03-01T00:00:00Z
+  days: 90
+monte_carlo:
+  runs: 5
+inputs:
+  constellation:
+    kind: walker
+    planes: 20
+    sats_per_plane: 25
+    altitude_km: 550.0
+    inclination_deg: 53.0
+    phasing: 1
+    unknown_start: true
+  min_elevation_deg: 25.0
+  step_seconds: 120.0
+  sample_every_days: 10
+  grid:
+    lat_min_deg: 42.0
+    lat_max_deg: 49.0
+    lon_min_deg: -125.0
+    lon_max_deg: -116.0
+    resolution_deg: 1.0
+  stations:
+    - name: Bothell
+      lat_deg: 47.76
+      lon_deg: -122.20
+      alt_m: 30.0
+      min_elevation_deg: 10.0
+assumptions:
+  - A made-up 500-satellite Walker pattern (20 planes of 25) used only to time the model. It is not a real system.
+  - The 90 days are represented by 9 single days, 10 days apart. Nothing between them is simulated.
+  - Times are sampled every 120 seconds, so every duration here is good to about two minutes.
+  - Five runs only, so the percentiles are rough. This file is a speed check, not a study.
+data_sources: []

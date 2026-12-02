@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constellation viewer</title>
+<style>
+body{font:16px/1.5 Georgia,'Times New Roman',serif;color:#111;background:#fff;max-width:1180px;margin:28px auto;padding:0 20px}
+h1{font-size:24px;margin:0 0 2px}
+h2{font-size:17px;margin:0 0 2px}
+.sub{color:#444;margin:0 0 10px;font-size:14px}
+.mono{font:12px/1.4 ui-monospace,Menlo,monospace;word-break:break-all;color:#444}
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-top:1px solid #111;border-bottom:1px solid #111;padding:10px 0;margin:14px 0}
+.bar input[type=range]{flex:1;min-width:220px}
+button,select{font:14px Georgia,serif;padding:4px 10px;border:1px solid #111;background:#fff;color:#111;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #b00020;outline-offset:2px}
+#clock{font:14px ui-monospace,Menlo,monospace;min-width:150px}
+.runs{display:flex;gap:28px;flex-wrap:wrap}
+.run{flex:1;min-width:420px}
+canvas{width:100%;height:auto;border:1px solid #ccc;display:block;margin:8px 0}
+.now{font-size:14px;margin:4px 0 0}
+.key{font-size:13px;color:#444;margin:6px 0 0}
+.key span{display:inline-block;margin-right:14px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
+table{border-collapse:collapse;font-size:14px;margin-top:6px}
+td{padding:3px 14px 3px 0;border-bottom:1px solid #ddd}
+td.num{font-variant-numeric:tabular-nums}
+ol{font-size:14px;color:#333;padding-left:20px}
+footer{margin:26px 0 20px;color:#555;font-size:13px}
+</style>
+</head>
+<body>
+<h1>Constellation viewer</h1>
+<p class="sub">One run of each stored study, redrawn from its stored scenario and checked against its stored
+numbers before this page was written. The picture is the first day, in sampled moments. It has no coastlines:
+the lines are latitude and longitude.</p>
+<div class="bar">
+  <button id="play" type="button" aria-pressed="false">Play</button>
+  <label for="time">Time</label>
+  <input id="time" type="range" min="0" value="0" step="1" aria-describedby="clock">
+  <span id="clock" role="status"></span>
+  <label for="zoom">Map</label>
+  <select id="zoom"><option value="region">Region</option><option value="world">World</option></select>
+</div>
+<div class="runs" id="runs"></div>
+<footer>Drag a globe to turn it. Filled squares are grid points with a satellite above the elevation mask at
+this moment; hollow squares have none. This page loads nothing from outside and sends nothing anywhere.
+The numbers that count are in each run's report; this page is a picture of one run.</footer>
+<script>
+"use strict";
+const VIEWS = /*VIEW_DATA*/[];
+const RED = "#b00020", INK = "#111", SOFT = "#bbb";
+const state = {frame: 0, zoom: "region", turn: VIEWS.map(v => center(v)), timer: null};
+const rad = d => d * Math.PI / 180;
+
+function center(view) {
+  const lats = view.points.map(p => p.lat), lons = view.points.map(p => p.lon);
+  return {lat: (Math.min(...lats) + Math.max(...lats)) / 2, lon: (Math.min(...lons) + Math.max(...lons)) / 2};
+}
+function box(view) {
+  if (state.zoom === "world") return {west: -180, east: 180, south: -90, north: 90, every: 30};
+  const lats = view.points.map(p => p.lat).concat(view.stations.map(s => s.lat));
+  const lons = view.points.map(p => p.lon).concat(view.stations.map(s => s.lon));
+  const pad = 12;
+  return {west: Math.min(...lons) - pad, east: Math.max(...lons) + pad,
+          south: Math.max(Math.min(...lats) - pad, -90), north: Math.min(Math.max(...lats) + pad, 90), every: 5};
+}
+function text(tag, value, cls) {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  if (cls) node.className = cls;
+  return node;
+}
+function build() {
+  const holder = document.getElementById("runs");
+  VIEWS.forEach((view, index) => {
+    const run = document.createElement("section");
+    run.className = "run";
+    run.append(text("h2", view.name));
+    run.append(text("p", "Seed " + view.seed + " · run 0 · " + view.elements + " · mask " + view.mask_deg + " degrees", "sub"));
+    for (const kind of ["map", "globe"]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 720; canvas.height = kind === "map" ? 380 : 420;
+      canvas.id = kind + index;
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", (kind === "map" ? "Map" : "Globe") + " of " + view.name + " at the chosen time");
+      run.append(canvas);
+      if (kind === "globe") drag(canvas, index);
+    }
+    const now = text("p", "", "now"); now.id = "now" + index; run.append(now);
+    const key = document.createElement("p"); key.className = "key";
+    key.innerHTML = '<span><i class="dot" style="background:#111"></i>satellite</span>' +
+      '<span><i class="dot" style="background:#b00020"></i>ground station</span>' +
+      '<span>■ grid point in view</span><span>□ grid point not in view</span>';
+    run.append(key);
+    if (view.failed.length) run.append(text("p", "Dead in this run: " + view.failed.join(", "), "sub"));
+    const table = document.createElement("table");
+    for (const [label, value] of Object.entries(view.medians)) {
+      const row = document.createElement("tr");
+      row.append(text("td", label), text("td", Number(value).toPrecision(4), "num"));
+      table.append(row);
+    }
+    run.append(table);
+    const link = document.createElement("a"); link.href = view.report; link.textContent = "Open this run's report";
+    const para = document.createElement("p"); para.className = "sub"; para.append(link); run.append(para);
+    run.append(text("p", "Run " + view.run_id + " · results SHA-256 " + view.results_sha256, "mono"));
+    const list = document.createElement("ol");
+    view.assumptions.forEach(line => list.append(text("li", line)));
+    run.append(text("p", "Assumptions", "sub"), list);
+    holder.append(run);
+  });
+  const slider = document.getElementById("time");
+  slider.max = Math.max(0, VIEWS[0].frame_times.length - 1);
+  slider.addEventListener("input", () => { state.frame = Number(slider.value); draw(); });
+  document.getElementById("zoom").addEventListener("change", e => { state.zoom = e.target.value; draw(); });
+  document.getElementById("play").addEventListener("click", toggle);
+}
+function toggle() {
+  const button = document.getElementById("play");
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  else state.timer = setInterval(() => {
+    state.frame = (state.frame + 1) % VIEWS[0].frame_times.length;
+    document.getElementById("time").value = state.frame; draw();
+  }, 120);
+  button.textContent = state.timer ? "Pause" : "Play";
+  button.setAttribute("aria-pressed", state.timer ? "true" : "false");
+}
+function drag(canvas, index) {
+  let last = null;
+  canvas.addEventListener("pointerdown", e => { last = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointerup", () => { last = null; });
+  canvas.addEventListener("pointermove", e => {
+    if (!last) return;
+    const turn = state.turn[index];
+    turn.lon -= (e.clientX - last[0]) * 0.4;
+    turn.lat = Math.max(-89, Math.min(89, turn.lat + (e.clientY - last[1]) * 0.4));
+    last = [e.clientX, e.clientY]; draw();
+  });
+}
+function drawMap(view, canvas) {
+  const g = canvas.getContext("2d"), w = canvas.width, h = canvas.height, b = box(view), f = state.frame;
+  const x = lon => (lon - b.west) / (b.east - b.west) * w, y = lat => (b.north - lat) / (b.north - b.south) * h;
+  g.clearRect(0, 0, w, h); g.font = "11px ui-monospace,Menlo,monospace";
+  g.strokeStyle = "#e2e2e2"; g.fillStyle = "#777"; g.lineWidth = 1;
+  for (let lon = Math.ceil(b.west / b.every) * b.every; lon <= b.east; lon += b.every) {
+    g.beginPath(); g.moveTo(x(lon), 0); g.lineTo(x(lon), h); g.stroke(); g.fillText(lon + "°", x(lon) + 3, h - 4);
+  }
+  for (let lat = Math.ceil(b.south / b.every) * b.every; lat <= b.north; lat += b.every) {
+    g.beginPath(); g.moveTo(0, y(lat)); g.lineTo(w, y(lat)); g.stroke(); g.fillText(lat + "°", 3, y(lat) - 3);
+  }
+  const size = state.zoom === "world" ? 2 : 7;
+  for (const p of view.points) {
+    g.fillStyle = INK; g.strokeStyle = "#888";
+    if (p.seen[f] === "1") g.fillRect(x(p.lon) - size / 2, y(p.lat) - size / 2, size, size);
+    else g.strokeRect(x(p.lon) - size / 2, y(p.lat) - size / 2, size, size);
+  }
+  for (const s of view.sats) {
+    if (s.present[f] !== "1") continue;
+    g.strokeStyle = SOFT; g.beginPath();
+    for (let k = Math.max(0, f - 8); k <= f; k++) {
+      const jump = k > 0 && Math.abs(s.lon[k] - s.lon[k - 1]) > 180;
+      if (k === Math.max(0, f - 8) || jump) g.moveTo(x(s.lon[k]), y(s.lat[k])); else g.lineTo(x(s.lon[k]), y(s.lat[k]));
+    }
+    g.stroke();
+    g.fillStyle = INK; g.beginPath(); g.arc(x(s.lon[f]), y(s.lat[f]), 4, 0, 7); g.fill();
+  }
+  for (const s of view.stations) {
+    g.fillStyle = RED; g.strokeStyle = RED; g.beginPath();
+    g.moveTo(x(s.lon), y(s.lat) - 7); g.lineTo(x(s.lon) + 6, y(s.lat) + 5); g.lineTo(x(s.lon) - 6, y(s.lat) + 5); g.closePath();
+    if (s.count[f] > 0) g.fill(); else g.stroke();
+  }
+}
+function project(lat, lon, height, turn, w, h) {
+  const R = Math.min(w, h) * 0.36, la = rad(lat), lo = rad(lon - turn.lon), t = rad(turn.lat);
+  const px = Math.cos(la) * Math.sin(lo), py = Math.sin(la), pz = Math.cos(la) * Math.cos(lo);
+  const y2 = py * Math.cos(t) - pz * Math.sin(t), z2 = py * Math.sin(t) + pz * Math.cos(t);
+  const hidden = z2 < 0 && Math.hypot(px, y2) * height < 1;  // behind the Earth
+  return {x: w / 2 + px * R * height, y: h / 2 - y2 * R * height, hidden, R};
+}
+function drawGlobe(view, canvas, turn) {
+  const g = canvas.getContext("2d"), w = canvas.width, h = canvas.height, f = state.frame;
+  g.clearRect(0, 0, w, h);
+  const R = project(0, 0, 1, turn, w, h).R;
+  g.strokeStyle = "#999"; g.lineWidth = 1; g.beginPath(); g.arc(w / 2, h / 2, R, 0, 7); g.stroke();
+  g.strokeStyle = "#e2e2e2";
+  const line = pts => { g.beginPath(); let pen = false;
+    for (const p of pts) { if (p.hidden) { pen = false; continue; } if (pen) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); pen = true; }
+    g.stroke(); };
+  for (let lat = -60; lat <= 60; lat += 30) line(Array.from({length: 121}, (_, i) => project(lat, i * 3 - 180, 1, turn, w, h)));
+  for (let lon = -180; lon < 180; lon += 30) line(Array.from({length: 61}, (_, i) => project(i * 3 - 90, lon, 1, turn, w, h)));
+  for (const p of view.points) {
+    const q = project(p.lat, p.lon, 1, turn, w, h); if (q.hidden) continue;
+    g.fillStyle = p.seen[f] === "1" ? INK : "#bbb"; g.fillRect(q.x - 1.5, q.y - 1.5, 3, 3);
+  }
+  for (const s of view.stations) {
+    const q = project(s.lat, s.lon, 1, turn, w, h); if (q.hidden) continue;
+    g.fillStyle = RED; g.beginPath(); g.arc(q.x, q.y, 4, 0, 7); g.fill();
+  }
+  for (const s of view.sats) {
+    if (s.present[f] !== "1") continue;
+    g.strokeStyle = SOFT;
+    line(Array.from({length: Math.min(f, 10) + 1}, (_, i) => project(s.lat[f - i], s.lon[f - i], s.height, turn, w, h)));
+    const q = project(s.lat[f], s.lon[f], s.height, turn, w, h); if (q.hidden) continue;
+    g.fillStyle = INK; g.beginPath(); g.arc(q.x, q.y, 3.5, 0, 7); g.fill();
+  }
+}
+function draw() {
+  const f = state.frame;
+  document.getElementById("clock").textContent = VIEWS[0].frame_times[f] + " UTC";
+  VIEWS.forEach((view, index) => {
+    drawMap(view, document.getElementById("map" + index));
+    drawGlobe(view, document.getElementById("globe" + index), state.turn[index]);
+    const seen = view.points.filter(p => p.seen[f] === "1").length;
+    const up = view.sats.filter(s => s.present[f] === "1").length;
+    const parts = [seen + " of " + view.points.length + " grid points in view", up + " satellites in orbit"];
+    for (const s of view.stations) parts.push(s.name + ": " + (s.out[f] === "1" ? "out of service" : s.count[f] + " in view"));
+    document.getElementById("now" + index).textContent = parts.join(" · ");
+  });
+}
+build(); draw();
+</script>
+</body>
+</html>

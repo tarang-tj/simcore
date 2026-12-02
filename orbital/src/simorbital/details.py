@@ -116,3 +116,18 @@ def pass_table(
         title += f" (the first {MAX_PASS_ROWS} of {len(found):,})"
     columns = ["Satellite", "Rise (UTC)", "Set (UTC)", "Length (min)", "Peak elevation (deg)", "Cut by the window"]
     return title, columns, rows
+
+
+def element_age_table(sats: Sequence[Satrec], names: Sequence[str], sim: Simulation) -> Table:
+    """How old each element set is when the window opens, oldest first. Shown whenever a TLE file is used."""
+    from .tle import epoch_of
+
+    aged = sorted(
+        ((sim.start - epoch_of(sat)).total_seconds() / 86400.0, name, epoch_of(sat))
+        for sat, name in zip(sats, names, strict=True)
+    )[::-1]
+    rows: Rows = [[short(name), f"{epoch:%Y-%m-%d %H:%M}", age] for age, name, epoch in aged[:MAX_GRID_ROWS]]
+    title = "Element sets used, oldest first"
+    if len(aged) > MAX_GRID_ROWS:
+        title += f" (the {MAX_GRID_ROWS} oldest of {len(aged):,})"
+    return title, ["Object", "Element date (UTC)", "Age when the window opens (days)"], rows

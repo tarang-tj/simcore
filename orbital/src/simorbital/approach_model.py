@@ -12,7 +12,7 @@ from simcore.errors import ModelError
 from simcore.model import Model, register
 
 from .constellation import Fleet, element_key, fleet_for_check, fleet_for_run, tle_fleet
-from .details import short
+from .details import element_age_table, short
 from .frames import julian_date
 from .model import metric, refuse_if_too_large
 from .propagate import positions_teme
@@ -118,6 +118,12 @@ class CloseApproach(Model[ApproachInputs]):
             ]
             title = f"Closest passes, nearest first ({len(rows)} of the {len(found)} near enough to be refined)"
             sim.table(title, ["Satellite", "Other object", "Which is a", "Time (UTC)", "Distance (km)"], rows)
+        if sim.keep_tables:
+            from_file = [
+                index for index in range(len(sats)) if index >= len(members.sats) or members.planes[index] == 0
+            ]
+            if from_file:
+                sim.table(*element_age_table([sats[i] for i in from_file], [names[i] for i in from_file], sim))
         near = [one for one in found if one.distance_km < inputs.threshold_km]
         return {
             "closest_approach_km": found[0].distance_km,

@@ -14,7 +14,7 @@ from simcore.model import MetricSpec, Model, register
 
 from .constellation import fleet_for_check, fleet_for_run
 from .coverage import covered_times, gaps_in_blocks, grid_points, in_view
-from .details import grid_table, in_view_table, pass_table, risk_table
+from .details import element_age_table, grid_table, in_view_table, pass_table, risk_table
 from .frames import julian_date
 from .propagate import positions_ecef, positions_teme
 from .risk import availability, check_failures, failed_count, in_outage, pick_failed, sampled_days
@@ -132,6 +132,8 @@ class ConstellationCoverage(Model[CoverageInputs]):
             first = inputs.stations[0]
             if failed or delay is not None or risk.station_outages:
                 sim.table(*risk_table([fleet.names[index] for index in failed], risk))
+            if any(plane == 0 for plane in fleet.planes):  # read from a TLE file: show how old each set is
+                sim.table(*element_age_table(fleet.sats, fleet.names, sim))
             sim.table(*grid_table(points, shares, longest))
             sim.table(*in_view_table(first.name, counts[0], seconds))
             late = {delay.plane: delay.days * 86400.0} if delay is not None else {}

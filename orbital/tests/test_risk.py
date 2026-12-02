@@ -459,6 +459,9 @@ def test_a_failure_study_on_a_tle_fleet_with_long_names_runs(write_scenario: Sce
     path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
     result = run_monte_carlo(load_scenario(path))
     assert result.replications[0].metrics["satellites_failed"] == 10.0
+    titles = [table.title for table in result.replications[0].tables]
+    assert titles[:2] == ["What was broken in this run", "Element sets used, oldest first"]
+    assert len(result.replications[0].tables[1].rows) == 20  # every element set in the file, dead or alive
     cell = result.replications[0].tables[0].rows[0][1]
     assert (
         isinstance(cell, str)

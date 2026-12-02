@@ -12,7 +12,7 @@ import math
 import numpy as np
 import numpy.typing as npt
 
-from .frames import Array, elevation_deg, site_ecef
+from .frames import Array, site_ecef
 
 Covered = npt.NDArray[np.bool_]
 
@@ -30,7 +30,13 @@ def in_view(
     ``available`` (S, T) marks the satellites that exist at each time; one that is not there is not counted.
     """
     site, up = site_ecef(lat_deg, lon_deg, alt_m)
-    above = elevation_deg(ecef_km, site, up) >= min_elevation_deg
+    # Elevation >= mask is the same as  (line of sight . up) >= sin(mask) x |line of sight|.  Squaring both
+    # sides (valid because the mask is never below the horizon) avoids a square root and an arcsine for
+    # every satellite at every time, which is where a large study spends its time.
+    upward = ecef_km @ up - float(site @ up)
+    distance2 = np.einsum("stk,stk->st", ecef_km, ecef_km) - 2.0 * (ecef_km @ site) + float(site @ site)
+    sine = math.sin(math.radians(min_elevation_deg))
+    above = (upward >= 0.0) & (upward * upward >= (sine * sine) * distance2)
     if available is not None:
         above &= available
     return np.asarray(above.sum(axis=0), dtype=np.int64)

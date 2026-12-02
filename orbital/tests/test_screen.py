@@ -191,7 +191,9 @@ def test_the_model_reports_the_nearest_pair_and_how_many_pairs_came_close(tmp_pa
     chord = 2.0 * (6378.135 + 550.0) * math.sin(math.radians(0.5))  # about 121 km
     assert got["closest_approach_km"] == pytest.approx(chord, abs=4.0)
     assert got["pairs_under_threshold"] == 1.0 and got["approaches_under_threshold"] >= 1.0
-    (table,) = result.replications[0].tables
+    table, ages = result.replications[0].tables
+    assert ages.title == "Element sets used, oldest first" and ages.columns[2] == "Age when the window opens (days)"
+    assert ages.rows == (("FOLLOWER", "2027-03-01 00:00", 0.0),)  # only the object read from a file has a date
     assert table.columns == ("Satellite", "Other object", "Which is a", "Time (UTC)", "Distance (km)")
     assert (
         table.title
@@ -286,3 +288,21 @@ def test_the_same_element_set_twice_in_one_file_and_a_study_too_large_are_refuse
     big = {"constellation": {**PAIR, "planes": 10, "sats_per_plane": 50, "inclination_deg": 53.0}, "step_seconds": 1.0}
     assert main(["validate", str(approach_scenario(tmp_path, big))]) == 2
     assert "500 satellites x 21,600 time steps is more than this model holds" in capsys.readouterr().err
+
+
+def test_every_element_set_read_from_a_file_is_listed_with_its_age_oldest_first(tmp_path: Path) -> None:
+    def dated(days_old: float, anomaly: float, number: int) -> Satrec:
+        return satrec_from_orbit(CircularOrbit("x", 550.0, 0.0, 0.0, anomaly), JD + FRACTION - days_old, number)
+
+    files = {
+        "fleet": tle_text({"TWO DAYS": dated(2.0, 0.0, 90001), "FRESH": dated(0.0, 20.0, 90002)}),
+        "others": tle_text({"FIVE DAYS": dated(5.0, 40.0, 90003)}),
+    }
+    inputs = {"constellation": {"kind": "tle", "file": "fleet"}, "catalog": {"file": "others"}, "step_seconds": 60.0}
+    result = run_monte_carlo(load_scenario(approach_scenario(tmp_path, inputs, files)))
+    ages = next(table for table in result.replications[0].tables if table.title.startswith("Element sets used"))
+    assert [(row[0], row[1], round(row[2], 6)) for row in ages.rows] == [
+        ("FIVE DAYS", "2027-02-24 00:00", 5.0),
+        ("TWO DAYS", "2027-02-27 00:00", 2.0),
+        ("FRESH", "2027-03-01 00:00", 0.0),
+    ]

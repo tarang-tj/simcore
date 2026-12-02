@@ -147,7 +147,7 @@ M_ORBITAL = [
  ('propagate.py','    return teme_to_ecef(teme, angle)','    return teme','positions left in the non-rotating frame'),
  ('coverage.py','min_elevation_deg, available) > 0,','min_elevation_deg, available) >= len(ecef_km),','covered only when every satellite is in view'),
  ('coverage.py','    if run:\n        gaps.append(run * step_seconds)\n    return gaps','    return gaps','gap at the end of the window dropped'),
- ('coverage.py','>= min_elevation_deg','>= 0.0','elevation mask ignored'),
+ ('coverage.py', '    sine = math.sin(math.radians(min_elevation_deg))', '    sine = 0.0', 'elevation mask ignored'),
  ('coverage.py','lon_min + j * resolution_deg','lon_min + i * resolution_deg','grid longitudes follow the latitude index'),
  ('passes.py','            if at(middle) >= min_elevation_deg:\n                above = middle\n            else:\n                below = middle','            if at(middle) >= min_elevation_deg:\n                below = middle\n            else:\n                above = middle','rise and set not refined'),
  ('passes.py','            rise, cut = crossing(before, after), False','            rise, cut = crossing(before, after), True','every pass marked as cut'),
@@ -230,7 +230,7 @@ M_ORBITAL += [
  ('approach_model.py', 'if element_key(sat) not in own]', 'if True]', 'an object screened against itself'),
  ('approach_model.py','"closest_approach_km": found[0].distance_km,','"closest_approach_km": found[-1].distance_km,','farthest listed pass reported as the closest'),
  ('approach_model.py','float(len({(one.first, one.second) for one in near}))','float(len(near))','pairs counted once per pass'),
- ('approach_model.py','        if sim.keep_tables:','        if False:','close-pass table never written'),
+ ('approach_model.py', '        if sim.keep_tables:\n            rows = [', '        if False:\n            rows = [', 'close-pass table never written'),
 ]
 
 # Phase 3 review (plans/reports/code-reviewer-261202-1045-phase3-risk-compare.md): each fix, broken again
@@ -266,6 +266,29 @@ M_ORBITAL += [
  ('schema.py', '        if self.risk.station_outages and self.sample_every_days is not None:', '        if False:', 'an outage accepted with day sampling'),
  ('schema.py', '        if self.risk.station_outages and len(set(names)) != len(names):', '        if False:', 'an outage for one of two same-named stations accepted'),
  ('approach_model.py', '        refuse_if_too_large(len(members.sats) + len(others.sats), steps)\n        seconds', '        seconds', 'close-approach validate skips the size limit'),
+]
+# Residuals: faster elevation test, TLE download, element ages
+M_ORBITAL += [
+ ('coverage.py', '    above = (upward >= 0.0) & (upward * upward >= (sine * sine) * distance2)', '    above = upward * upward >= (sine * sine) * distance2', 'satellites below the horizon counted as in view'),
+ ('coverage.py', 'distance2 = np.einsum("stk,stk->st", ecef_km, ecef_km) - 2.0 * (ecef_km @ site) + float(site @ site)', 'distance2 = np.einsum("stk,stk->st", ecef_km, ecef_km)', 'range measured from the centre of the Earth'),
+ ('fetch.py', '    if parts.scheme != "https" and not (parts.scheme == "http" and local):', '    if False:', 'any address scheme fetched'),
+ ('fetch.py', '    if parts.username or parts.password:', '    if False:', 'a password in the address is recorded'),
+ ('fetch.py', '    sets = parse_tle_text(text, source=url)', '    sets = parse_tle_text(ELEMENT_FREE, source=url) if False else []', 'a page that is not a TLE file is saved'),
+ ('fetch.py', '    fetched = (now or datetime.now(UTC)).replace(microsecond=0)', '    fetched = datetime(2000, 1, 1, tzinfo=UTC)', 'fetch date not recorded'),
+ ('fetch.py', 'headers={"User-Agent": "simcore-orbital"}', 'headers={}', 'default client name sent'),
+ ('details.py', '    )[::-1]\n    rows: Rows = [[short(name), f"{epoch', '    )\n    rows: Rows = [[short(name), f"{epoch', 'element ages listed newest first'),
+ ('model.py', '            if any(plane == 0 for plane in fleet.planes):', '            if False:', 'element ages not shown for a TLE constellation'),
+]
+# The viewer
+M_ORBITAL += [
+ ('view.py', '    if dict(again.metrics) != results["replications"][0]["metrics"]:', '    if False:', 'a picture is drawn of a run that no longer matches its report'),
+ ('view.py', '    alive = [index for index in range(len(fleet.sats)) if index not in failed]', '    alive = list(range(len(fleet.sats)))', 'dead satellites drawn as working'),
+ ('view.py', '            present[row] = seconds >= delay.days * 86400.0\n', '            pass\n', 'a late plane drawn from the start'),
+ ('view.py', '        count[out] = 0\n', '', 'a station in an outage drawn as in contact'),
+ ('view.py', '"\\\\u003c"', '"<"', 'a scenario name can close the script block'),
+ ('view.py', '    if results["scenario"]["model"] != MODEL:', '    if False:', 'the viewer accepts a run of another model'),
+ ('view.py', 'if len(views) == 2 and len(views[0]["frame_times"]) != len(views[1]["frame_times"]):', 'if False:', 'two runs with different timelines shown together'),
+ ('view.py', 'in_view(ecef, lat, lon, 0.0, inputs.min_elevation_deg, present) > 0', 'in_view(ecef, lat, lon, 0.0, 0.0, present) > 0', 'the picture ignores the elevation mask'),
 ]
 
 
