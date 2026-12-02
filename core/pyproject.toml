@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simcore"
+version = "0.1.0"
+description = "Seeded, repeatable simulation core: scenario files, a run store, Monte Carlo ranges and reports."
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.7,<3", "PyYAML>=6.0,<7"]
+
+[project.optional-dependencies]
+# mypy stays below 1.16: later versions need pathspec, which is MPL-2.0 (see DEPENDENCIES.md)
+dev = ["pytest>=8", "mypy>=1.10,<1.16", "ruff>=0.5", "types-PyYAML>=6"]
+
+[project.scripts]
+simcore = "simcore.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.setuptools.package-data]
+simcore = ["py.typed"]

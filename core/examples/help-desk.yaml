@@ -1,0 +1,33 @@
+# A help desk with one person answering requests, for one day.
+# Everything a run needs is in this file: change nothing and the results repeat exactly.
+schema_version: 1
+name: Help desk, one agent, one day
+model: reference.single_server_queue
+seed: 20261202
+
+window:
+  start: 2027-01-04T00:00:00Z
+  days: 1
+
+monte_carlo:
+  runs: 200
+  vary:
+    # nobody knows the handling time exactly, so each run draws it from this range
+    service.mean_seconds: { dist: uniform, low: 270, high: 330 }
+
+inputs:
+  arrival: { dist: exponential, mean_seconds: 360 }   # a request about every 6 minutes
+  service: { dist: exponential, mean_seconds: 300 }   # about 5 minutes to handle one
+
+assumptions:
+  - Requests arrive at random, at a steady average rate all day.
+  - One agent handles one request at a time, in the order they arrive.
+  - Nobody gives up and leaves the line.
+  - The average handling time is somewhere between 4.5 and 5.5 minutes.
+
+data_sources:
+  - name: Arrival and handling times
+    kind: synthetic
+    origin: Chosen for this example; not measured at any real help desk
+    generator: simcore reference.single_server_queue
+    seed: 20261202

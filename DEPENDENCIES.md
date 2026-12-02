@@ -1,0 +1,50 @@
+# Dependencies and licenses
+
+Rule for this repository: only maintained, permissively licensed libraries, and every one is listed here before it is installed.
+
+How this list was made (2026-12-02): `pip install --dry-run` resolved the full set without installing it, then each package's declared license was read from the public package index for the exact version resolved. After installation the license file shipped inside each package was read and matched against the standard wording of each license; the last column records which wording was found. mypy's file carries MIT plus Apache-2.0 and PSF-2.0 notices for bundled type stubs; `packaging` is dual licensed. All are permissive.
+
+## Shipped with the core (runtime)
+
+| Package | Version | Declared license | Why it is here | License file checked |
+|---|---|---|---|---|
+| annotated-types | 0.8.0 | MIT | Required by pydantic | text of LICENSE: MIT |
+| pydantic | 2.14.4 | MIT | Scenario and model input schemas | text of LICENSE: MIT |
+| pydantic_core | 2.50.5 | MIT | Required by pydantic | text of LICENSE: MIT |
+| PyYAML | 6.0.4 | MIT | Reads scenario files | text of LICENSE: MIT |
+| typing-inspection | 0.4.5 | MIT | Required by pydantic | text of LICENSE: MIT |
+| typing_extensions | 4.16.0 | PSF-2.0 | Required by pydantic | text of LICENSE: PSF-2.0 |
+
+## Development only (never shipped, never imported by the core)
+
+| Package | Version | Declared license | Why it is here | License file checked |
+|---|---|---|---|---|
+| iniconfig | 2.3.1 | MIT | Required by pytest | text of LICENSE: MIT |
+| mypy | 1.15.0 | MIT | Strict type check | text of LICENSE: Apache-2.0, MIT, PSF-2.0 |
+| mypy_extensions | 1.2.0 | MIT | Required by mypy | text of LICENSE: MIT |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | Required by pytest | text of LICENSE, LICENSE.APACHE, LICENSE.BSD: Apache-2.0, BSD |
+| pluggy | 1.7.0 | MIT | Required by pytest | text of LICENSE: MIT |
+| Pygments | 2.21.0 | BSD-2-Clause | Required by pytest | text of LICENSE: BSD |
+| pytest | 9.2.0 | MIT | Runs the tests | text of LICENSE: MIT |
+| ruff | 0.17.6 | MIT | Lint and format check | text of LICENSE: MIT |
+| pip | 24.2 | MIT | The installer that comes with the virtual environment; a tool, not imported by this code. It carries its own copies of other libraries, one of them `certifi` (MPL-2.0) | text of LICENSE.txt: MIT |
+| setuptools | 84.2.1 | MIT | Builds the editable install | not installed here: used only inside the isolated build step |
+| types-PyYAML | 6.0.12.20261122 | Apache-2.0 | Type stubs for PyYAML | text of LICENSE: Apache-2.0, MIT |
+
+## Orbital package (runtime, added 2026-12-02 for Phase 2)
+
+Listed here before installation. Declared licenses read from the package index for the exact versions resolved; the last column records what the shipped license files say (read after installation).
+
+| Package | Version | Declared license | Why it is here | License file checked |
+|---|---|---|---|---|
+| sgp4 | 2.27 | MIT | SGP4 orbit propagation from two-line elements (port of the reference code) | text of LICENSE: MIT |
+| numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Arrays for coverage over many satellites, times and grid points | text of LICENSE.txt: BSD-3-Clause, plus the bundled-component notices below |
+
+## Decisions
+
+- **mypy is pinned below 1.16.** From 1.16 on, mypy depends on `pathspec`, which is under the Mozilla Public License 2.0 (weak copyleft, not permissive). mypy 1.15.0 does not need it. This is a development tool only; if a newer mypy is wanted later, accepting `pathspec` as a dev-only exception is a decision for the owner.
+- **No plotting or templating library.** Report charts are inline SVG written by the core, and the HTML is built with the standard library, so the report adds no dependency.
+- **No numeric library in the core.** Percentiles and the random streams use the standard library only. The orbital package will add its own numeric dependencies and list them here first.
+- **numpy's license file names one non-permissive component, and this install does not contain it.** The file lists the GCC runtime library `libgfortran` (GPL-3.0-or-later with the GCC runtime library exception, which permits use by non-GPL programs) for wheels that bundle OpenBLAS. The macOS arm64 wheel installed here contains no `.dylib`, no libgfortran and no OpenBLAS file (checked by listing the package). Linux wheels, including the one a Docker build would pull, do bundle it. This repository does not redistribute numpy. Accepting that is a decision for the owner; it is flagged here, not hidden.
+- **No skyfield.** The plan named it as a candidate for frames and passes. It pulls in `certifi`, which is MPL-2.0, the same problem as `pathspec`. The orbital package does the one frame conversion it needs itself (TEME to Earth-fixed by sidereal angle) and says what that leaves out.
+- **The standard library** (Python 3.12, PSF-2.0) supplies `random`, `heapq`, `hashlib`, `json`, `csv`, `argparse`.

@@ -1,0 +1,9 @@
+.venv/
+runs/
+plans/
+.claude/
+**/*.pyc
+**/*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
