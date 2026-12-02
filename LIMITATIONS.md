@@ -71,7 +71,8 @@ project with its own limitations file.
 - The local viewer (`simorbital view`) draws a map, a globe and a timeline from one run of a
   stored scenario, and can show two runs side by side. It has no coastlines or imagery: the
   map shows the latitude and longitude grid, the study's grid points, stations and satellites.
-  It is a page served on this machine only, written in plain JavaScript, not a React application.
+  It is one self-contained file you open in a browser, written in plain JavaScript; there is no server
+  and it is not a React application.
 - Reports and comparisons are static pages. Nothing loads from outside.
 
 ## The core

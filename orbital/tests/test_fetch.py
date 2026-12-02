@@ -36,6 +36,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Location", self.path[8:])
             self.end_headers()
             return
+        if self.path == "/odd-length.tle":
+            self.send_response(200)
+            self.send_header("Content-Length", "\u00b2")  # a superscript two: a digit to Python, not a number
+            self.end_headers()
+            self.wfile.write(PAGES["/good.tle"])
+            return
         if self.path == "/short.tle":
             self.send_response(200)
             self.send_header("Content-Length", str(len(PAGES["/good.tle"]) + 50))
@@ -134,3 +140,15 @@ def test_a_key_in_the_address_is_not_written_to_the_record(server: str, tmp_path
     (source,) = record["data_sources"]  # type: ignore[misc]
     assert source["origin"] == f"{server}/good.tle" and "not recorded" in source["note"]
     assert "SECRET123" not in (tmp_path / "k.tle.source.yaml").read_text(encoding="utf-8")
+
+
+def test_the_record_names_where_the_file_really_came_from_and_errors_hide_the_key(server: str, tmp_path: Path) -> None:
+    record = fetch_tle(f"{server}/hop?to=/good.tle", tmp_path / "moved.tle")
+    (source,) = record["data_sources"]  # type: ignore[misc]
+    assert (
+        source["origin"] == f"{server}/good.tle" and f"asked for {server}/hop, which redirected here" in source["note"]
+    )
+    with pytest.raises(FetchError) as caught:
+        fetch_tle(f"{server}/missing.tle?apikey=SECRET123", tmp_path / "none.tle")
+    assert "SECRET123" not in str(caught.value) and f"{server}/missing.tle" in str(caught.value)
+    assert fetch_tle(f"{server}/odd-length.tle", tmp_path / "odd.tle")["objects"] == 1  # a strange header is ignored

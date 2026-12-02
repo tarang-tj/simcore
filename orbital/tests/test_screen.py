@@ -306,3 +306,17 @@ def test_every_element_set_read_from_a_file_is_listed_with_its_age_oldest_first(
         ("TWO DAYS", "2027-02-27 00:00", 2.0),
         ("FRESH", "2027-03-01 00:00", 0.0),
     ]
+
+
+def test_an_object_that_comes_down_is_refused_by_validate_for_the_approach_model_too(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from .conftest import verification_tle
+
+    line1, line2 = verification_tle("28872")  # a rocket body dated 2005-11-29 that decays within the hour
+    inputs = {"constellation": PAIR, "catalog": {"file": "others"}}
+    window = {"window": {"start": "2005-11-29T01:00:00Z", "days": 0.25}}
+    path = approach_scenario(tmp_path, inputs, {"others": f"R/B\n{line1}\n{line2}\n"}, **window)
+    assert main(["validate", str(path)]) == 2
+    said = capsys.readouterr().err
+    assert "R/B:" in said and ("decayed" in said or "re-entered" in said)

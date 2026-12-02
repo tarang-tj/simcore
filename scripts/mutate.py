@@ -273,7 +273,7 @@ M_ORBITAL += [
  ('coverage.py', 'distance2 = np.einsum("stk,stk->st", ecef_km, ecef_km) - 2.0 * (ecef_km @ site) + float(site @ site)', 'distance2 = np.einsum("stk,stk->st", ecef_km, ecef_km)', 'range measured from the centre of the Earth'),
  ('fetch.py', '    if not _allowed(url, local) or not port_ok or " " in url:', '    if False:', 'any address scheme fetched'),
  ('fetch.py', '    if parts.username or parts.password:', '    if False:', 'a password in the address is recorded'),
- ('fetch.py', '    sets = parse_tle_text(text, source=url)', '    sets = parse_tle_text(ELEMENT_FREE, source=url) if False else []', 'a page that is not a TLE file is saved'),
+ ('fetch.py', '    sets = parse_tle_text(text, source=shown)', '    sets = parse_tle_text(text, source=shown) if False else []', 'a page that is not a TLE file is saved'),
  ('fetch.py', '    fetched = (now or datetime.now(UTC)).replace(microsecond=0)', '    fetched = datetime(2000, 1, 1, tzinfo=UTC)', 'fetch date not recorded'),
  ('fetch.py', 'headers={"User-Agent": "simcore-orbital"}', 'headers={}', 'default client name sent'),
  ('details.py', '    )[::-1]\n    rows: Rows = [', '    )\n    rows: Rows = [', 'element ages listed newest first'),
@@ -293,12 +293,17 @@ M_ORBITAL += [
 # Second review (plans/reports/code-reviewer-261202-1215-residuals-rereview.md)
 M_ORBITAL += [
  ('fetch.py', '        if not _allowed(newurl, self.local_ok):', '        if False:', 'a redirect to a plain http address is followed'),
- ('fetch.py', '    if expected is not None and expected.isdigit() and int(expected) != len(body):', '    if False:', 'a download cut short is saved as complete'),
- ('fetch.py', '    origin = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))', '    origin = url', 'a key in the address is written to the record'),
+ ('fetch.py', '    if plain and int(expected) != len(body):', '    if False:', 'a download cut short is saved as complete'),
+ ('fetch.py', '    origin = urlunsplit((final.scheme, final.netloc, final.path, "", ""))', '    origin = response.geturl()', 'a key in the address is written to the record'),
  ('details.py', '    return f"{sim.datetime_at(seconds).astimezone(UTC):%Y-%m-%d %H:%M:%S}"', '    return f"{sim.datetime_at(seconds):%Y-%m-%d %H:%M:%S}"', 'local times labelled UTC in the report'),
  ('view.py', '.astimezone(UTC).strftime("%Y-%m-%d %H:%M")', '.strftime("%Y-%m-%d %H:%M")', 'local times labelled UTC in the viewer'),
  ('view.py', '        relative = os.path.relpath(view.pop("report_path"), out.resolve().parent)', '        relative = view.pop("report_path")', 'an absolute path is written into the page'),
  ('model.py', '            positions_teme(sat, jd, fraction0 + seconds / 86400.0, name)\n', '            pass\n', 'validate does not notice an object that comes down'),
+]
+# Third review (plans/reports/code-reviewer-261202-1330-fix-verification.md)
+M_ORBITAL += [
+ ('fetch.py', 'plain = expected.isascii() and expected.isdigit()', 'plain = expected.isdigit()', 'an odd length header crashes the download'),
+ ('approach_model.py', '            positions_teme(sat, jd, fraction0 + seconds / 86400.0, name)  # an object that comes down stops here\n', '            pass\n', 'approach validate does not notice an object that comes down'),
 ]
 
 

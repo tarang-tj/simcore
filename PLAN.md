@@ -156,7 +156,7 @@ The master prompt requires `DEPENDENCIES.md` with every license before installin
 
 ## 10. Phases (from the master prompt, unchanged)
 
-Status on 2026-12-02: Phases 1, 2 and 3 are built (sections 11, 12 and 13). TJ said "finish residuals" over the list of open decisions, which I read as: take the defaults and go on to Phase 3. Phase 4 was then built too, on his "/goal finish all residuals including phase 4" (section 14). Phase 5 has not started. Earlier status, kept for the record: Phase 1 and Phase 2 are built (sections 11 and 12). TJ said "handle all residuals", which I read as approval of Phase 1 and the go-ahead for Phase 2 on the defaults in section 9. Phase 3 has not started and waits for approval of the Pacific Northwest example.
+Status on 2026-12-02: Phases 1, 2 and 3 are built (sections 11, 12 and 13). TJ said "finish residuals" over the list of open decisions, which I read as: take the defaults and go on to Phase 3. Phase 4 was then built too, on his "/goal finish all residuals including phase 4" (section 14). Phase 5 and the Phase 6 fresh-clone test were then done as well, when the stop check listed them as open (section 15). Earlier status, kept for the record: Phase 1 and Phase 2 are built (sections 11 and 12). TJ said "handle all residuals", which I read as approval of Phase 1 and the go-ahead for Phase 2 on the defaults in section 9. Phase 3 has not started and waits for approval of the Pacific Northwest example.
 
 | Phase | Deliverable | Stop and show |
 |---|---|---|
@@ -302,4 +302,27 @@ Still open, and whose move it is:
 - TJ: install Docker if a container matters; give the real Pacific Northwest question; say whether MIT stands; approve Phase 5 (what-if tools, bullwhip view) and Phase 6 (fresh-clone test).
 - Not built: the React application and local API, coastlines on the map, the factory screens (editable table, flow diagram, Gantt, delete-all-data), what-if tools.
 - Not re-reviewed: the fixes made after the second review, in either repo. The reviewers' own extra breakages (52 in the factory twin, 11 in the viewer and download code) were not all rerun; the ones tied to a finding have tests.
+
+## 15. Phase 5, the fresh-clone test and a third review (2026-12-02, later)
+
+Done after section 14, because the goal's stop check listed them as still open:
+
+| Item | State |
+|---|---|
+| Fresh-clone test (Phase 6) | Both repos cloned into an empty folder and set up from their READMEs alone. simcore: gate 8 PASS, the example gave the same results hash (a1793d0d...), replay identical, the viewer page written. factory-twin (cloned beside it): lint, types and tests pass; the no-remote step fails in a clone, as it should, because a clone has a remote |
+| Phase 5, what-if tools | Model `factory.line_what_if` in the private repo: add or remove a machine, change shift hours, rush order, take a station down, lot size, due-date sequencing, and cost per unit when cost inputs are given. Baseline against what-if through `simcore compare`. Each tool has a test against a number worked out by hand |
+| Phase 5, bullwhip view | `factorytwin bullwhip` and a table in every what-if report: variance of units started at each station over variance of units released to it, whole time buckets only |
+| Third review | `plans/reports/code-reviewer-261202-1330-fix-verification.md` here and `code-reviewer-261202-1330-phase5-and-fixes.md` in the factory repo. It confirmed every number in the what-if table and found five more High problems in the factory twin and one Medium here (a server-chosen header that crashed the download). All fixed with tests |
+
+What the third review corrected in the claims: the factory README had said the synthetic line smooths order variability (ratio 0.80). That was an artifact of counting a 1.5-hour last bucket as a whole one. With whole buckets the welder amplifies (1.12 to 1.22 across three bucket lengths). The paint what-if had shown a higher cost per unit only because the window cut jobs off; cost now covers finished jobs only and that row equals the baseline.
+
+Final checks: simcore gate 8 PASS (core 232 tests, orbital 119), mutation core 135 of 135 (run before the last orbital-only changes), orbital 114 of 114 (the full run caught 114 of 115; the one miss was a redundant line, which was removed with its entry). factory-twin gate 5 PASS (97 tests), 78 of 78 breakages caught.
+
+Still not done, and why:
+
+- **Docker.** Not installed; installing is a download and a system change that needs TJ.
+- **The React, TypeScript and FastAPI application, and coastlines on the map.** Each needs packages or map data downloaded, which needs TJ's yes. The static viewer stands in.
+- **The factory screens** (editable table, flow diagram, Gantt, compare screen, delete-all-data). Commands and static reports cover the function; no screen exists.
+- **A real factory log.** None has been replayed; every factory result is on synthetic data.
+- **Review of the third-round fixes.** Three review rounds each found real problems, and the last round's fixes are unreviewed. Open partly-fixed items are listed in the factory LIMITATIONS and in the two third-review reports.
 

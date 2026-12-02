@@ -45,7 +45,7 @@ Other commands:
 .venv/bin/simorbital fetch-tle <https URL> --out sats.tle   # download elements and record where and when
 bash scripts/risk_report.sh                               # the risk set below
 bash scripts/gate.sh                                      # lint, format check, strict types, tests
-.venv/bin/python scripts/mutate.py                        # break the code 247 ways; every one must fail a test
+.venv/bin/python scripts/mutate.py                        # break the code 249 ways; every one must fail a test
 ```
 
 ## Worked example: a small constellation over the Pacific Northwest

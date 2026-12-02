@@ -62,34 +62,39 @@ def fetch_tle(url: str, out: Path, *, now: datetime | None = None) -> dict[str, 
         raise FetchError(f"the address must start with https:// (got '{url}')")
     if parts.username or parts.password:
         raise FetchError("the address must not carry a user name or password; they would be written to the source file")
+    # a query string often carries a key or a token, so messages and the record show the address without it
+    shown = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
     request = urllib.request.Request(url, headers={"User-Agent": "simcore-orbital"})
     opener = urllib.request.build_opener(_SameRules(local))
     try:
         with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             body = response.read(MAX_BYTES + 1)
-            expected = response.headers.get("Content-Length")
+            expected = response.headers.get("Content-Length") or ""
+            final = urlsplit(response.geturl())  # where the file really came from, after any redirect
     except FetchError:
         raise
     except Exception as exc:  # the network fails in many ways; none of them should show a stack trace
-        raise FetchError(
-            f"could not fetch {url}: {getattr(exc, 'reason', None) or exc or type(exc).__name__}"
-        ) from None
+        why = str(getattr(exc, "reason", None) or exc or type(exc).__name__)
+        raise FetchError(f"could not fetch {shown}: {why}") from None
     if len(body) > MAX_BYTES:
-        raise FetchError(f"the file at {url} is larger than {MAX_BYTES:,} bytes; fetch a smaller group")
-    if expected is not None and expected.isdigit() and int(expected) != len(body):
-        raise FetchError(f"the download from {url} stopped early ({len(body):,} of {int(expected):,} bytes); try again")
+        raise FetchError(f"the file at {shown} is larger than {MAX_BYTES:,} bytes; fetch a smaller group")
+    plain = expected.isascii() and expected.isdigit() and len(expected) <= 12  # the server chooses this text
+    if plain and int(expected) != len(body):
+        got = f"{len(body):,} of {int(expected):,} bytes"
+        raise FetchError(f"the download from {shown} stopped early ({got}); try again")
     try:
         text = body.decode("ascii")
     except UnicodeDecodeError:
-        raise FetchError(f"what came back from {url} is not plain text, so it is not a TLE file") from None
-    sets = parse_tle_text(text, source=url)  # raises TleError, naming the line, if this is not a TLE file
+        raise FetchError(f"what came back from {shown} is not plain text, so it is not a TLE file") from None
+    sets = parse_tle_text(text, source=shown)  # raises TleError, naming the line, if this is not a TLE file
     epochs = sorted(epoch_of(satrec_from_tle(one)) for one in sets)
     fetched = (now or datetime.now(UTC)).replace(microsecond=0)
-    # a query string often carries a key or a token, so the record keeps the address without it
-    origin = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    origin = urlunsplit((final.scheme, final.netloc, final.path, "", ""))
     note = f"{len(sets)} objects; element dates {epochs[0]:%Y-%m-%d} to {epochs[-1]:%Y-%m-%d}"
-    if parts.query:
+    if parts.query or final.query:
         note += "; the address had a query string, which is not recorded"
+    if origin != shown:
+        note += f"; asked for {shown}, which redirected here"
     record: dict[str, object] = {
         "file": out.name,
         "sha256": hashlib.sha256(body).hexdigest(),

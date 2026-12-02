@@ -147,3 +147,17 @@ def test_times_are_shown_in_utc_whatever_zone_the_window_start_is_written_in(
     same = run_monte_carlo(load_scenario(write_scenario({"inputs": inputs, "name": "utc"}, name="utc.yaml")))
     in_utc = next(table for table in same.replications[0].tables if table.title.startswith("Passes over"))
     assert passes.rows == in_utc.rows and passes.rows[0][1].startswith("2027-03-01 ")
+
+
+def test_two_runs_of_the_same_length_but_different_days_are_not_shown_together(
+    write_scenario: ScenarioWriter, tmp_path: Path
+) -> None:
+    inputs = {**PAIR, **MID}
+    monday = save_run(
+        run_monte_carlo(load_scenario(write_scenario({"inputs": inputs, "name": "a"}, name="a.yaml"))),
+        tmp_path / "runs",
+    )
+    later = {"inputs": inputs, "name": "b", "window": {"start": "2027-03-02T00:00:00Z"}}
+    tuesday = save_run(run_monte_carlo(load_scenario(write_scenario(later, name="b.yaml"))), tmp_path / "runs")
+    with pytest.raises(SimcoreError, match="do not share a timeline"):
+        write_view([monday, tuesday], tmp_path / "x.html")
