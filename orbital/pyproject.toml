@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simcore-orbital"
+version = "0.1.0"
+description = "Constellation coverage on the simcore core: TLE ingest, SGP4, Walker builder, passes, coverage and gaps."
+requires-python = ">=3.12"
+dependencies = ["simcore", "sgp4>=2.23,<3", "numpy>=2,<3"]
+
+[project.entry-points."simcore.models"]
+orbital_constellation_coverage = "simorbital.model:ConstellationCoverage"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = "sgp4.*"  # sgp4 ships no type information
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

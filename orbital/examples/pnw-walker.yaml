@@ -1,0 +1,44 @@
+# Worked example: how well would a small Walker constellation see the Pacific Northwest?
+#
+# Every design number below is an illustration chosen for this example, not a real or
+# planned system. "Seen" means line of sight above the elevation mask, nothing more.
+schema_version: 1
+name: Pacific Northwest coverage, Walker 24/4/1 at 550 km
+model: orbital.constellation_coverage
+seed: 20261202
+window:
+  start: 2027-03-01T00:00:00Z
+  days: 1
+monte_carlo:
+  runs: 30
+inputs:
+  constellation:
+    kind: walker
+    planes: 4
+    sats_per_plane: 6
+    altitude_km: 550.0
+    inclination_deg: 53.0
+    phasing: 1
+    unknown_start: true
+  min_elevation_deg: 25.0
+  step_seconds: 30.0
+  grid:              # Washington and Oregon, roughly
+    lat_min_deg: 42.0
+    lat_max_deg: 49.0
+    lon_min_deg: -125.0
+    lon_max_deg: -116.0
+    resolution_deg: 1.0
+  stations:
+    - name: Bothell, Washington (approximate position)
+      lat_deg: 47.76
+      lon_deg: -122.20
+      alt_m: 30.0
+      min_elevation_deg: 10.0
+assumptions:
+  - The constellation is an illustration (24 satellites, 4 planes, 550 km, 53 degrees). It is not a real system.
+  - Covered means at least one satellite is above the elevation mask. Lighting, weather and sensor quality are not modelled.
+  - Where the constellation is when the window opens is unknown, so each run turns it by a random angle. That is the only thing that differs between runs.
+  - Orbits are propagated with SGP4 with no drag, from circular mean elements. The orbit radius differs from the stated altitude by a few kilometres.
+  - Times are sampled every 30 seconds, so every duration here is good to about 30 seconds.
+  - A gap cut off by the start or end of the one-day window is counted at the length seen.
+data_sources: []
