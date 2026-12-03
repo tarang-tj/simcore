@@ -273,6 +273,8 @@ M_ORBITAL += [
  ('coverage.py', 'distance2 = np.einsum("stk,stk->st", ecef_km, ecef_km) - 2.0 * (ecef_km @ site) + float(site @ site)', 'distance2 = np.einsum("stk,stk->st", ecef_km, ecef_km)', 'range measured from the centre of the Earth'),
  ('fetch.py', '    if not _allowed(url, local) or not port_ok or " " in url:', '    if False:', 'any address scheme fetched'),
  ('fetch.py', '    if parts.username or parts.password:', '    if False:', 'a password in the address is recorded'),
+ ('fetch.py', "hold no space (got '{shown}')", "hold no space (got '{url}')", 'a refused address is printed with its query string'),
+ ('fetch.py', '        if parts.query and parts.query in why:', '        if False:', 'the library error repeats the query string'),
  ('fetch.py', '    sets = parse_tle_text(text, source=shown)', '    sets = parse_tle_text(text, source=shown) if False else []', 'a page that is not a TLE file is saved'),
  ('fetch.py', '    fetched = (now or datetime.now(UTC)).replace(microsecond=0)', '    fetched = datetime(2000, 1, 1, tzinfo=UTC)', 'fetch date not recorded'),
  ('fetch.py', 'headers={"User-Agent": "simcore-orbital"}', 'headers={}', 'default client name sent'),
@@ -313,6 +315,12 @@ M_API = [
  ('app.py', '        data.pop("report_path", None)', '        pass', 'a path on this machine is sent to the page'),
  ('app.py', '"viewable": scenario["model"] == COVERAGE_MODEL,', '"viewable": True,', 'every run is offered as drawable'),
  ('app.py', 'FastAPI(title="simcore local API", docs_url=None, redoc_url=None, openapi_url=None)', 'FastAPI(title="simcore local API")', 'the API serves its own documentation pages'),
+ ('app.py', '    if host.split(":")[0] not in LOCAL_NAMES:', '    if False:', 'the API answers under any host name'),
+ ('app.py', '        return HTMLResponse(page, headers=AS_A_DOCUMENT)', '        return HTMLResponse(page)', 'a stored report may run script'),
+ ('app.py', 'compare_html(load_runs([folder(run_id) for run_id in run])), headers=AS_A_DOCUMENT)', 'compare_html(load_runs([folder(run_id) for run_id in run])))', 'a comparison page may run script'),
+ ('app.py', '            text = text.replace(root + "/", "").replace(root, "the runs folder")', '            pass', 'a refusal carries the runs folder path'),
+ ('app.py', '        data["run_id"] = run_id', '        pass', 'a copied run is shown under the id in its own record'),
+ ('app.py', '            data = view_data(folder(run_id))\n        except (SimcoreError, KeyError, TypeError, ValueError) as exc:', '            data = view_data(folder(run_id))\n        except SimcoreError as exc:', 'a run that cannot be read is a bare 500'),
 ]
 
 

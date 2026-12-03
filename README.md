@@ -10,8 +10,9 @@ traced back to the scenario file, the seed and the data that produced it.
 It is for students, hobbyists and small teams doing early design work on a laptop. It is not a
 flight-safety tool. Read "What this is not" before you rely on any number here.
 
-The repository holds two Python packages: the shared core (`core/`: scenario files, seeded
-runs, ranges, reports, replay, comparison) and the orbital models built on it (`orbital/`).
+The repository holds three Python packages: the shared core (`core/`: scenario files, seeded
+runs, ranges, reports, replay, comparison), the orbital models built on it (`orbital/`) and a
+small local API for the web interface (`api/`).
 
 ## Try it
 
@@ -45,7 +46,7 @@ Other commands:
 .venv/bin/simorbital fetch-tle <https URL> --out sats.tle   # download elements and record where and when
 bash scripts/risk_report.sh                               # the risk set below
 bash scripts/gate.sh                                      # lint, format check, strict types, tests
-.venv/bin/python scripts/mutate.py                        # break the code 254 ways; every one must fail a test
+.venv/bin/python scripts/mutate.py                        # break the code 262 ways; every one must fail a test
 ```
 
 ## Worked example: a small constellation over the Pacific Northwest
@@ -221,9 +222,11 @@ seed, element date and elevation mask. "Open this run's report" shows the stored
 stored runs, recomputes run 0 for the picture and refuses to send it if it no longer matches
 the stored numbers. A run id is a folder name directly under the runs folder and nothing else.
 
-`bash scripts/gate-ui.sh` type-checks the page, bundles it and scans the license of every
-installed package. The page was looked at once in headless Chrome; nobody has clicked through
-it, and it has no automated browser test. The static `simorbital view` page needs none of this
+`bash scripts/gate-ui.sh` type-checks the page, bundles it, scans the license of every
+installed package and then drives the page in headless Chrome (`scripts/browser-check.sh`, 18
+checks: slider, maps, dragging the globe, play and pause, two runs side by side, choosing the
+same run twice, the comparison and report links). It needs Chrome; without it the gate prints SKIP and the page is unverified.
+No person has used the page by hand. The static `simorbital view` page needs none of this
 and shows the same picture without coastlines.
 
 ## What this is not

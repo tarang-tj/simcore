@@ -340,10 +340,29 @@ Asked directly, TJ chose: install Colima and the docker CLI; build the React and
 
 State at the end of 2026-12-02: simcore `bash scripts/gate.sh` 12 PASS (core 232 tests, orbital 119, api 12) and `bash scripts/gate-ui.sh` 3 PASS; factory-twin gate 5 PASS and interface gate 3 PASS. Neither repo has a remote.
 
-What is still not done, with nothing hidden:
+What was still not done at that point (kept for the record; section 17 closes all four):
 
 - No automated browser test of either web interface, and nobody has clicked through them.
 - The fixes for the fourth review, the two APIs and both React pages have not been independently reviewed. Every one of the four reviews so far found real problems.
 - The one real log tried went badly (see the factory README): the twin cannot model routings that loop back, which most of that plant's work does.
 - The Pacific Northwest example is still a stand-in. Phase 6 "performance check" exists only as the one timed 500-satellite scenario.
+
+## 17. The remaining residuals, closed (2026-12-02, evening)
+
+TJ's instruction was to finish every residual, the factory twin included. Two decisions were his: the Pacific Northwest example stays a labeled illustration for good (it is no longer listed as open), and routings that return to a station were added to the factory twin.
+
+What was done after section 16:
+
+- **Browser checks for both web interfaces.** `scripts/browser-check.sh` drives the bundled page in headless Chrome over the DevTools protocol, with nothing installed for it (Node's own fetch and WebSocket). It is the fourth step of `scripts/gate-ui.sh`: 18 checks here. Each gate was shown to fail: pause broken on purpose, and the same-run fix removed. Without Chrome the gate prints SKIP and says the page is unverified. No person has used either page by hand, and only Chrome was tried.
+- **Speed table.** `scripts/perf.py` times the coverage model at 66 to 1,000 satellites; the table and its caveats are in LIMITATIONS.md. 1,000 satellites at that step is refused by the memory limit, as designed.
+- **A fifth independent review** (`plans/reports/code-reviewer-261202-1700-fifth-review.md`) of the API, the React page, the browser check and the last round of fixes. Nothing above Medium here. Fixed with tests: the API answered under any host name (a web page that points its own name at 127.0.0.1 could read stored runs); the same run could be drawn in both panels; stored reports were sent with no content policy; refusals carried the runs folder path; two crafted run folders gave a bare 500; a copied run folder was shown under the id in its own record; two `fetch-tle` messages printed the query string; the browser check never confirmed it was talking to its own server, and three of its checks were weaker than their labels. Left as a documented limit: the picture of a run is recomputed on every request.
+- **The private factory project** had three High findings in the same review (its API reachable under any host name, its browser check able to delete a project served on the same port, and a wrong count for return visits in one table). All are fixed with tests in that repository; its gates and its full mutation check pass.
+
+State at the end: `bash scripts/gate.sh` 12 PASS (core 232 tests, orbital 119, api 14); `bash scripts/gate-ui.sh` 4 PASS with 18 browser checks; `scripts/mutate.py` api 11 of 11 and orbital 116 of 116 caught after these changes. Core was not touched and its 135 were not rerun.
+
+What is still open, and whose it is:
+
+- The fixes for the fifth review have not been reviewed. Every one of the five reviews found real problems, so a sixth would probably find more.
+- No real plant log has been tried in the factory twin beyond the one public log, on which the twin's lead time was about 75 percent low.
+- Publishing: the repository has no remote and nothing has been pushed. That, the name on the copyright line and any announcement are TJ's to decide.
 

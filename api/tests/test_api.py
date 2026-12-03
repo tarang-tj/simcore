@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import time
@@ -177,3 +178,61 @@ def test_a_link_inside_the_runs_folder_is_not_followed(site: Site, tmp_path: Pat
         assert get(f"{base}/api/runs/linked-run/report")[0] == 404
     finally:
         link.unlink()
+
+
+def test_only_a_local_name_is_answered_and_stored_pages_run_no_script(site: Site) -> None:
+    base, runs, ids = site
+    port = base.rsplit(":", 1)[1]
+
+    def as_host(host: str) -> tuple[int, str]:
+        request = urllib.request.Request(f"{base}/api/runs", headers={"Host": host})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 - a local test server
+                return response.status, response.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read().decode("utf-8")
+
+    # another site's name pointed at this machine: the request carries that name, and is refused
+    for host in ("attacker.example", f"attacker.example:{port}", "127.0.0.1.attacker.example"):
+        status, body = as_host(host)
+        assert status == 400 and ids["plain"] not in body
+    assert as_host(f"localhost:{port}")[0] == 200 and as_host(f"127.0.0.1:{port}")[0] == 200
+
+    for path in (f"/api/runs/{ids['plain']}/report", f"/api/compare?run={ids['plain']}&run={ids['broken']}"):
+        with urllib.request.urlopen(base + path, timeout=30) as response:  # noqa: S310 - a local test server
+            policy = response.headers["Content-Security-Policy"]
+            assert "sandbox" in policy and "default-src 'none'" in policy and "script" not in policy
+            assert response.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_a_refusal_carries_no_path_and_a_run_that_cannot_be_read_is_a_plain_refusal(site: Site) -> None:
+    base, runs, ids = site
+    status, body = get(f"{base}/api/runs/{ids['queue']}/view")  # not a coverage run
+    assert status == 400 and str(runs) not in body and str(runs.resolve()) not in body and ids["queue"] in body
+
+    copy = runs / "copied-from-a-colleague"
+    copy.mkdir()
+    for item in (runs / ids["plain"]).iterdir():
+        (copy / item.name).write_bytes(item.read_bytes())
+    status, body = get(f"{base}/api/runs/copied-from-a-colleague/view")
+    assert status == 200 and json.loads(body)["run_id"] == "copied-from-a-colleague"  # the folder asked for
+
+    # files that agree with their hashes and still are not a run: answered in words, not with a 500
+    results = json.loads((copy / "results.json").read_text(encoding="utf-8"))
+    del results["replications"]
+    text = json.dumps(results)
+    (copy / "results.json").write_text(text, encoding="utf-8")
+    (copy / "report.html").write_bytes(b"\xff\xfe not text")
+    meta = json.loads((copy / "run.json").read_text(encoding="utf-8"))
+    for name in ("results.json", "report.html"):
+        meta["files"][name] = hashlib.sha256((copy / name).read_bytes()).hexdigest()
+    if "results_sha256" in meta:
+        meta["results_sha256"] = meta["files"]["results.json"]
+    (copy / "run.json").write_text(json.dumps(meta), encoding="utf-8")
+    for tail in ("view", "report"):
+        status, body = get(f"{base}/api/runs/copied-from-a-colleague/{tail}")
+        assert status == 400 and str(runs) not in body
+        assert "could not be read as a run" in body  # past the hash check, and still answered in words
+    for item in copy.iterdir():
+        item.unlink()
+    copy.rmdir()

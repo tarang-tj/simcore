@@ -99,6 +99,11 @@ def test_what_is_not_a_tle_file_is_refused_and_nothing_is_saved(server: str, tmp
         fetch_tle("file:///etc/passwd", out)
     with pytest.raises(FetchError, match="must not carry a user name or password"):
         fetch_tle("https://me:secret@example.com/elements.tle", out)
+    # a key in the query string is never repeated in a message, whatever went wrong
+    for address in ("http://example.com/a b?apikey=SECRET123", f"{server}/a\tb?apikey=SECRET123"):
+        with pytest.raises(FetchError) as caught:
+            fetch_tle(address, out)
+        assert "SECRET123" not in str(caught.value) and "apikey" not in str(caught.value)
     assert list(tmp_path.iterdir()) == []
 
 

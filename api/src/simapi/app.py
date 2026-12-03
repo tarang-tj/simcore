@@ -16,14 +16,38 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from simcore.compare import compare_html, load_runs
 from simcore.errors import SimcoreError
 from simcore.store import META_FILE, REPORT_FILE, read_meta, read_run
 from simorbital.view import MODEL as COVERAGE_MODEL
 from simorbital.view import view_data
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+
+LOCAL_NAMES = ("127.0.0.1", "localhost")
+# A stored report is HTML from a run folder, which may have come from someone else. It is shown with no
+# script, no requests and no origin of its own, so it cannot call this API.
+AS_A_DOCUMENT = {
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+async def local_only(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    """Answer only when called as 127.0.0.1 or localhost, and change nothing for a page from elsewhere.
+
+    A web page on another site can point its own name at 127.0.0.1 and call this server from the
+    browser. Its requests carry that other name in Host, so they are refused here.
+    """
+    host = request.headers.get("host", "")
+    if host.split(":")[0] not in LOCAL_NAMES:
+        return JSONResponse({"detail": "this server answers only as 127.0.0.1 or localhost"}, status_code=400)
+    origin = request.headers.get("origin")
+    if request.method not in ("GET", "HEAD") and origin is not None and origin != f"http://{host}":
+        return JSONResponse({"detail": "this request came from another page and was refused"}, status_code=403)
+    return await call_next(request)
 
 
 def run_folders(root: Path) -> dict[str, Path]:
@@ -39,6 +63,7 @@ def run_folders(root: Path) -> dict[str, Path]:
 
 def create_app(runs_root: Path, ui_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="simcore local API", docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(BaseHTTPMiddleware, dispatch=local_only)
 
     def folder(run_id: str) -> Path:
         found = run_folders(runs_root).get(run_id)
@@ -46,8 +71,13 @@ def create_app(runs_root: Path, ui_dir: Path | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail=f"there is no stored run named '{run_id}'")
         return found
 
-    def refuse(exc: SimcoreError) -> HTTPException:
-        return HTTPException(status_code=400, detail=str(exc))
+    def refuse(exc: Exception) -> HTTPException:
+        if not isinstance(exc, SimcoreError):
+            return HTTPException(status_code=400, detail="the stored files of this run could not be read as a run")
+        text = str(exc)
+        for root in sorted({str(runs_root.resolve()), str(runs_root)}, key=len, reverse=True):
+            text = text.replace(root + "/", "").replace(root, "the runs folder")  # no path on this machine is sent
+        return HTTPException(status_code=400, detail=text)
 
     @app.get("/api/runs")
     def list_runs() -> list[dict[str, Any]]:
@@ -89,9 +119,10 @@ def create_app(runs_root: Path, ui_dir: Path | None = None) -> FastAPI:
     def view(run_id: str) -> dict[str, Any]:
         try:
             data = view_data(folder(run_id))
-        except SimcoreError as exc:
+        except (SimcoreError, KeyError, TypeError, ValueError) as exc:
             raise refuse(exc) from None
         data.pop("report_path", None)  # a path on this machine is of no use to the page
+        data["run_id"] = run_id  # the folder asked for, whatever a copied run.json says
         data["report"] = f"/api/runs/{run_id}/report"
         return data
 
@@ -99,15 +130,16 @@ def create_app(runs_root: Path, ui_dir: Path | None = None) -> FastAPI:
     def report(run_id: str) -> HTMLResponse:
         try:
             _, stored = read_run(folder(run_id))  # refuses a report that was edited after the run
-        except SimcoreError as exc:
+            page = stored[REPORT_FILE].decode("utf-8")
+        except (SimcoreError, KeyError, TypeError, ValueError) as exc:
             raise refuse(exc) from None
-        return HTMLResponse(stored[REPORT_FILE].decode("utf-8"))
+        return HTMLResponse(page, headers=AS_A_DOCUMENT)
 
     @app.get("/api/compare", response_class=HTMLResponse)
     def compare(run: list[str] = Query(default=[])) -> HTMLResponse:  # noqa: B008 - how FastAPI declares a query list
         try:
-            return HTMLResponse(compare_html(load_runs([folder(run_id) for run_id in run])))
-        except SimcoreError as exc:
+            return HTMLResponse(compare_html(load_runs([folder(run_id) for run_id in run])), headers=AS_A_DOCUMENT)
+        except (SimcoreError, KeyError, TypeError, ValueError) as exc:
             raise refuse(exc) from None
 
     if ui_dir is not None and (ui_dir / "index.html").is_file():

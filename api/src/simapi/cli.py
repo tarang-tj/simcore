@@ -31,3 +31,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"interface: {'http://' + HOST + ':' + str(args.port) + '/' if ui else 'not bundled yet (API only)'}")
     uvicorn.run(create_app(args.runs, ui), host=HOST, port=args.port, log_level="warning")
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -116,7 +116,13 @@ export function App() {
       <div className="bar">
         <label>
           Run
-          <select value={first} onChange={(event) => setFirst(event.target.value)}>
+          <select
+            value={first}
+            onChange={(event) => {
+              setFirst(event.target.value);
+              if (event.target.value === second) setSecond(""); // never the same run in both panels
+            }}
+          >
             {drawable.map((row) => (
               <option key={row.id} value={row.id}>
                 {label(row)}

@@ -58,12 +58,12 @@ def fetch_tle(url: str, out: Path, *, now: datetime | None = None) -> dict[str, 
         port_ok = parts.port is None or parts.port > 0
     except ValueError:
         raise FetchError(f"'{url}' is not an address this can fetch") from None
-    if not _allowed(url, local) or not port_ok or " " in url:
-        raise FetchError(f"the address must start with https:// (got '{url}')")
     if parts.username or parts.password:
         raise FetchError("the address must not carry a user name or password; they would be written to the source file")
     # a query string often carries a key or a token, so messages and the record show the address without it
     shown = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    if not _allowed(url, local) or not port_ok or " " in url:
+        raise FetchError(f"the address must start with https:// and hold no space (got '{shown}')")
     request = urllib.request.Request(url, headers={"User-Agent": "simcore-orbital"})
     opener = urllib.request.build_opener(_SameRules(local))
     try:
@@ -75,6 +75,8 @@ def fetch_tle(url: str, out: Path, *, now: datetime | None = None) -> dict[str, 
         raise
     except Exception as exc:  # the network fails in many ways; none of them should show a stack trace
         why = str(getattr(exc, "reason", None) or exc or type(exc).__name__)
+        if parts.query and parts.query in why:  # the library quotes the address it was given
+            why = type(exc).__name__
         raise FetchError(f"could not fetch {shown}: {why}") from None
     if len(body) > MAX_BYTES:
         raise FetchError(f"the file at {shown} is larger than {MAX_BYTES:,} bytes; fetch a smaller group")

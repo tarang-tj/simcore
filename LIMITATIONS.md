@@ -41,6 +41,21 @@ project with its own limitations file.
   (`orbital/examples/perf-500-sats-90-days.yaml`: 9 sampled days, 120-second step, 80 grid
   points) took 39 seconds for 5 runs on an Apple M3 laptop on 2026-12-02. At that step every
   duration is good to about two minutes.
+- **Speed at other sizes.** `scripts/perf.py` runs that same made-up pattern with different numbers
+  of satellites (9 sampled days, 120-second step, 80 grid points, two runs, each case in its own
+  process). On the same Apple M3 laptop (macOS 26.5.1, Python 3.12.7) on 2026-12-02:
+
+  | Satellites | Satellite positions in each run | Seconds for two runs | Peak memory (MB) |
+  |---|---|---|---|
+  | 66 | 427,680 | 2.9 | 100 |
+  | 200 | 1,296,000 | 8.5 | 213 |
+  | 500 | 3,240,000 | 21.5 | 448 |
+  | 600 | 3,888,000 | 25.8 | 525 |
+  | 1,000 | 6,480,000 | refused before starting (over the 4,000,000 limit) | |
+
+  One timing each, on one machine, with other programs running; treat them as rough. Time and
+  memory grow about in step with the number of positions. Only the coverage model was timed; the
+  close-approach model was not.
 
 ## Risk cases
 
@@ -71,9 +86,20 @@ project with its own limitations file.
 - **Web interface** (`apps/orbital-ui`, served by `simcore-api`): React and TypeScript over a local
   FastAPI program. It draws one run, or two side by side, on a map and a globe with 1:110m coastlines
   and a shared timeline. It is not hosted, has no accounts, and listens on 127.0.0.1 only.
-- It was type-checked, bundled and looked at once in headless Chrome. It has no automated browser
-  test, and nobody has clicked through it: dragging the globe, the play button and the second-run
-  picker are unverified in a real browser.
+- The API only reads. It answers only when called as 127.0.0.1 or localhost, so a web page on another
+  site that points its own name at this machine is refused; that was tested with forged requests, not
+  with a real attack from a browser. A stored report or comparison is sent as a document that can run
+  no script, because a run folder may have come from someone else.
+- The picture of a run is recomputed on every request (0.7 seconds for the 24-satellite example, by
+  one reviewer's measurement) and nothing is cached, so a large run is slow to open each time.
+- `bash scripts/gate-ui.sh` type-checks it, bundles it, scans its package licenses and drives it in
+  headless Chrome (`scripts/browser-check.sh`, 18 checks: the timeline slider, world and region
+  maps, dragging the globe, play and pause, a second run beside the first, choosing the same run
+  twice, the comparison and report links). The check was shown to fail when pause was broken on
+  purpose and when the same-run fix was removed. It runs in Chrome only, at
+  one window size, and it compares pictures only for "changed or not"; no person has judged how the
+  page looks or used it by hand, and no other browser has been tried. Without Chrome the gate
+  prints SKIP and the page is unverified.
 - The picture is the first day of run 0 in sampled moments (at most 288 frames). Satellites are drawn
   at the point below them. The coastlines are coarse and carry no borders, cities or imagery.
 - The static page from `simorbital view` shows the same data with no server and no coastlines.
