@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { listRuns, type RunRow } from "./api";
+import { EXPORTED_ON, listRuns, PUBLISHED, type RunRow } from "./api";
 import { Clock } from "./clock";
 import { useFrame, useReducedMotion, useView } from "./hooks";
 import { Answer } from "./panels/Answer";
@@ -134,7 +134,10 @@ export function App() {
         </>
       )}
       <p className="foot">
-        Earth pictures: NASA Blue Marble and Black Marble. This page talks only to the API on this machine.
+        Earth pictures: NASA Blue Marble and Black Marble.{" "}
+        {PUBLISHED
+          ? `This copy shows the stored runs as the API answered for them on ${EXPORTED_ON}; each run was checked against its stored numbers then.`
+          : "This page talks only to the API on this machine."}
       </p>
     </main>
   );

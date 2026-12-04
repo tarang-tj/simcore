@@ -82,7 +82,18 @@ async function get<T>(url: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-export const listRuns = (): Promise<RunRow[]> => get<RunRow[]>("/api/runs");
-export const loadView = (id: string): Promise<View> => get<View>(`/api/runs/${encodeURIComponent(id)}/view`);
+/**
+ * A published copy has no API beside it. It reads the API's own answers, saved to files next to the page by
+ * scripts/publish-pages.sh, which asks a local API for every one of them. The page computes nothing either way.
+ */
+export const PUBLISHED = import.meta.env.VITE_PUBLISHED === "1";
+export const EXPORTED_ON: string = import.meta.env.VITE_EXPORTED ?? "";
+const saved = (file: string): string => `${import.meta.env.BASE_URL}api/${file}`;
+
+export const listRuns = (): Promise<RunRow[]> => get<RunRow[]>(PUBLISHED ? saved("runs.json") : "/api/runs");
+export const loadView = (id: string): Promise<View> =>
+  get<View>(PUBLISHED ? saved(`views/${encodeURIComponent(id)}.json`) : `/api/runs/${encodeURIComponent(id)}/view`);
 export const compareUrl = (a: string, b: string): string =>
-  `/api/compare?run=${encodeURIComponent(a)}&run=${encodeURIComponent(b)}`;
+  PUBLISHED
+    ? saved(`compare/${encodeURIComponent(a)}--${encodeURIComponent(b)}.html`)
+    : `/api/compare?run=${encodeURIComponent(a)}&run=${encodeURIComponent(b)}`;
