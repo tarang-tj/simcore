@@ -52,7 +52,7 @@ bash scripts/gate.sh                                      # lint, format check, 
 
 ## Published copy
 
-A copy of the orbital page is on GitHub Pages: https://tarang-tj.github.io/simcore/. It has no API behind it.
+A copy of the orbital page is on GitHub Pages: https://tarangj.com/simcore/. It has no API behind it.
 `scripts/publish-pages.sh <runs folder> <out folder>` starts a local API on the runs, saves its answers (the run
 list, each run's picture data and every comparison) with `scripts/export-static.py`, and builds the page to read
 those files. A run the API refuses to draw is left out. The copy says on the page which day it was saved.
