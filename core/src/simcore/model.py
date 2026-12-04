@@ -10,6 +10,7 @@ scenario file can never make the core import an arbitrary module.
 
 from __future__ import annotations
 
+import threading
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from datetime import datetime
@@ -58,6 +59,8 @@ ModelType = type[Model[Any]]
 _REGISTRY: dict[str, ModelType] = {}
 _PLUGIN_PROBLEMS: list[str] = []
 _plugins_loaded = False
+_plugins_loading = False
+_PLUGIN_LOCK = threading.RLock()
 
 
 def register[M: ModelType](cls: M) -> M:
@@ -75,19 +78,29 @@ def register[M: ModelType](cls: M) -> M:
 
 
 def _load_plugins() -> None:
-    global _plugins_loaded
+    global _plugins_loaded, _plugins_loading
     if _plugins_loaded:
         return
-    _plugins_loaded = True
-    for entry in entry_points(group="simcore.models"):
-        try:  # a broken plugin, at load or at registration, must not hide the models that do work
-            loaded = entry.load()
-            if not (isinstance(loaded, type) and issubclass(loaded, Model)):
-                _PLUGIN_PROBLEMS.append(f"plugin '{entry.name}' is not a simcore Model class")
-                continue
-            register(loaded)
-        except Exception as exc:
-            _PLUGIN_PROBLEMS.append(f"plugin '{entry.name}' could not be loaded ({type(exc).__name__}: {exc})")
+    # One thread loads; any other waits here until it is done, so none is told a model is unknown while its
+    # package is still being imported. A plugin that asks for models as it is imported is on the loading
+    # thread: it is let through with what is registered so far, as waiting for itself would never end.
+    with _PLUGIN_LOCK:
+        if _plugins_loaded or _plugins_loading:
+            return
+        _plugins_loading = True
+        try:
+            for entry in entry_points(group="simcore.models"):
+                try:  # a broken plugin, at load or at registration, must not hide the models that do work
+                    loaded = entry.load()
+                    if not (isinstance(loaded, type) and issubclass(loaded, Model)):
+                        _PLUGIN_PROBLEMS.append(f"plugin '{entry.name}' is not a simcore Model class")
+                        continue
+                    register(loaded)
+                except Exception as exc:
+                    _PLUGIN_PROBLEMS.append(f"plugin '{entry.name}' could not be loaded ({type(exc).__name__}: {exc})")
+        finally:
+            _plugins_loading = False
+            _plugins_loaded = True
 
 
 def known_models() -> list[str]:

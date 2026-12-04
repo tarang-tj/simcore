@@ -254,3 +254,52 @@ def test_models_from_other_packages_load_through_entry_points(monkeypatch: pytes
     assert "unknown model 'nope'" in message and "plugin.good" in message
     assert "plugin 'broken' could not be loaded (ImportError: no module named orbital)" in message
     assert "plugin 'wrong' is not a simcore Model class" in message
+
+
+def test_a_second_thread_waits_for_plugins_still_loading(monkeypatch: pytest.MonkeyPatch) -> None:
+    """While one thread is loading plugins, another asking for a model waits; it is not told the model is unknown."""
+    import threading
+
+    class Slow(Model[_NoInputs]):
+        name = "plugin.slow"
+        summary = "A model whose package takes a while to import."
+        inputs_model = _NoInputs
+        metrics = _ONE_METRIC
+
+        def run(self, sim: Simulation, inputs: _NoInputs, files: Mapping[str, Path]) -> Mapping[str, float]:
+            return {"x": 1.0}
+
+    loading = threading.Event()
+    release = threading.Event()
+
+    class Entry:
+        name = "slow"
+
+        def load(self) -> object:
+            loading.set()
+            assert release.wait(5)
+            return Slow
+
+    monkeypatch.setattr(model_module, "entry_points", lambda group: [Entry()] if group == "simcore.models" else [])
+    monkeypatch.setattr(model_module, "_plugins_loaded", False)
+    monkeypatch.setattr(model_module, "_PLUGIN_PROBLEMS", [])
+    found: list[object] = []
+
+    def ask() -> None:
+        try:
+            found.append(get_model("plugin.slow"))
+        except ModelError as error:
+            found.append(error)
+
+    first = threading.Thread(target=known_models)
+    first.start()
+    assert loading.wait(5)
+    second = threading.Thread(target=ask)
+    second.start()
+    second.join(0.3)  # the plugin is still loading: the second thread must be waiting, not answered
+    answered_early = list(found)
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert answered_early == []
+    assert found == [Slow]
