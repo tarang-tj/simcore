@@ -24,6 +24,7 @@ for old, new in [
     ("name: Pacific Northwest coverage, Walker 24/4/1 at 550 km", "name: Two days, one satellite in ten dead, plane 2 a day and a half late"),
     ("  days: 1\n", "  days: 2\n"),
     ("  runs: 30\n", "  runs: 12\n"),
+    ("      min_elevation_deg: 10.0\nassumptions:\n", "      min_elevation_deg: 10.0\n    - name: Bothell, Washington (approximate position)\n      lat_deg: 45.52\n      lon_deg: -122.68\n      alt_m: 15.0\n      min_elevation_deg: 10.0\nassumptions:\n"),
     ("assumptions:\n", "  risk:\n    failure_fraction: 0.1\n    launch_delay:\n      plane: 2\n      days: 1.5\nassumptions:\n"),
 ]:
     assert text.count(old) == 1, f"the example no longer holds {old!r}"

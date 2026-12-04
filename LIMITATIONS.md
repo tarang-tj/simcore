@@ -101,7 +101,7 @@ project with its own limitations file.
   page says "Reading this run" while it waits and keeps the last 8 pictures it read in memory, by run
   id and results hash, so going back to a run in the same visit is immediate; a reload reads again.
 - `bash scripts/gate-ui.sh` type-checks it, bundles it, scans its package licenses and drives it in
-  headless Chrome (`scripts/browser-check.sh`, 277 checks over four launches). The scene
+  headless Chrome (`scripts/browser-check.sh`, 287 checks over four launches). The scene
   publishes what it last wrote to its buffers through a small read-only hook that exists for this
   check (`src/scene/probe.ts`), and the check compares that with the API: which stored frame was
   drawn, every satellite's position, the cones and rings, the colour of every grid post, each sight
@@ -113,7 +113,7 @@ project with its own limitations file.
   pixel for satellites, grid points and the station, the flat default in a browser that draws in
   software, a lost graphics context and the way back, reduced motion, a device pixel ratio of 3,
   that leaving the Globe releases every shape and picture, and a runs folder with one run.
-  `apps/orbital-ui/scripts/break-check.py` makes 63 deliberate breakages one at a time in a
+  `apps/orbital-ui/scripts/break-check.py` makes 64 deliberate breakages one at a time in a
   scratch copy and confirms the browser check fails for each; that takes over an hour and is not
   part of the gate. What the hook cannot see: it reads buffers, not pixels, so a material that
   ignored its instance colours, or a shader that ignored the sun it was handed, would pass. Headless
@@ -139,8 +139,11 @@ project with its own limitations file.
   trust text. Every other figure is the API's. Satellites
   glide along the arc between stored positions; the posts, the station lines, the tags and the
   figures change only when the clock reaches the next stored frame (every five minutes for a one-day
-  run), so for a few minutes a post can be teal with no cone over it, or a line can lead to a
-  satellite that has just dropped below the mask. Between the last stored frame and the first, the
+  run), so for a few minutes a post can be teal with no cone over it. A sight line is drawn to a
+  satellite the stored frame lists; from the middle of a step on it is dropped if the next stored frame
+  no longer lists that satellite, so a line can still lead to a satellite that has just dropped below
+  the mask for up to half a step (two and a half minutes on a one-day run), and the tag's count
+  changes only at the stored frame. Between the last stored frame and the first, the
   scene holds still and then jumps. The cone is the ground circle on a round Earth from the mean
   orbit radius; the model's own test uses the WGS-84 position of the point.
 - **Day and night are approximate.** The sun's position is a low-precision almanac formula (about

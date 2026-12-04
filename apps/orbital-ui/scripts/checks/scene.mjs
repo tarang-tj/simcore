@@ -80,6 +80,27 @@ export async function sceneChecks({ run, until, sleep, send }, { runs, views }) 
   const next = await sceneShows(run, view, `at frame ${busy + 1}`);
   const moved = here.sats.filter((was, s) => was && next.sats[s] && Math.hypot(...was.map((v, n) => v - next.sats[s][n])) > 0.01).length;
   check(moved === view.sats_up[busy + 1], `from one stored frame to the next every satellite in orbit moves (${moved} of ${view.sats_up[busy + 1]} moved)`);
+  // Late in a step a satellite about to leave has no line. The clock is run from a frame where one leaves and
+  // stopped in the page, in the animation frame that first draws the second half of the step.
+  const leaving = view.frame_times.findIndex((_, f) => f < view.frame_times.length - 1 && station.visible[f].some((index) => !station.visible[f + 1].includes(index)));
+  if (leaving < 0) throw new Error("check failed: the first run has no frame after which a satellite leaves the station's view");
+  let late = null;
+  for (let attempt = 0; attempt < 12 && !late; attempt++) {
+    await run(`setControl(document.querySelector(".day input"), "${leaving}")`);
+    await until(`${DRAWN}.frame === ${leaving} && ${DRAWN}.t === ${leaving} && ${IDLE}`, `the scene to draw frame ${leaving}`, 60000);
+    await run(`new Promise((done) => { const scene = document.querySelector("canvas.scene"), play = document.querySelector(".play"); play.click();
+      const look = () => { if (scene.drawn().t - ${leaving} >= 0.5) { play.click(); done(true); } else requestAnimationFrame(look); }; requestAnimationFrame(look); })`);
+    await until(IDLE, "the scene to rest after the clock is stopped", 60000);
+    const drawn = await run(DRAWN);
+    if (drawn.frame === leaving && drawn.t - leaving >= 0.5) late = drawn;
+  }
+  if (!late) throw new Error("check failed: the clock could not be stopped in the second half of a step in 12 tries");
+  const kept = station.visible[leaving].filter((index) => station.visible[leaving + 1].includes(index)).length;
+  const shown = await sceneShows(run, view, `late in frame ${leaving}`);
+  check(shown.links.length < view.stations.reduce((sum, each) => sum + each.visible[leaving].length, 0) && kept < station.visible[leaving].length,
+        `late in a step a satellite the next stored frame no longer lists has lost its sight line (${shown.links.length} lines at ${shown.t.toFixed(2)}, ${station.visible[leaving].length} listed at frame ${leaving})`);
+  await run(`setControl(document.querySelector(".day input"), "${busy + 1}")`);
+  await until(`${DRAWN}.frame === ${busy + 1} && ${IDLE}`, `the scene to draw frame ${busy + 1} again`, 60000);
   await run(`document.querySelector(".play").focus()`);
   await press(send, " ", "Space", 32);
   await until(`document.querySelector(".play").getAttribute("aria-label") === "Pause the clock"`, "the space key to start the clock");

@@ -66,7 +66,10 @@ export async function sceneShows(run, view, where) {
     const satellite = wanted.findIndex((want) => want !== null && apart(want, line.slice(3)) < 1e-4);
     return `${station}>${satellite}`;
   });
-  const listed = view.stations.flatMap((station, k) => station.visible[frame].map((index) => `${k}>${index}`));
+  // from the middle of a step on, a satellite the next stored frame no longer lists has lost its line
+  const next = d.t - frame >= 0.5 ? frame + 1 : frame;
+  const listed = view.stations.flatMap((station, k) =>
+    station.visible[frame].filter((index) => (station.visible[next] ?? station.visible[frame]).includes(index)).map((index) => `${k}>${index}`));
   check(pairs.every((pair) => !pair.includes("-1")), `${where}: every sight line starts at a station and ends at a satellite (${pairs.join(" ") || "no lines"})`);
   check(JSON.stringify([...pairs].sort()) === JSON.stringify([...listed].sort()), `${where}: the sight lines join each station to exactly the satellites the API lists for it (${listed.join(" ") || "none"}; the scene has ${pairs.join(" ") || "none"})`);
 

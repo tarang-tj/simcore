@@ -94,6 +94,11 @@ export async function viewChecks({ run, until, sleep, send }, { runs, views }, f
   await figures(run, views[second], runs, "second run");
   await drawnAgain(until);
   await sceneShows(run, views[second], "second run");
+  // this run has two stations of one name: each has its own tag and its own entry on the day strip
+  const twins = views[second].stations;
+  const [tags, options] = await run(`[document.querySelectorAll(".sky .tag").length, document.querySelectorAll('select[aria-label="Station on the day strip"] option').length]`);
+  check(twins.length === 2 && twins[0].name === twins[1].name && tags === 2 && options === 2,
+        `two stations that share a name each get a tag and an entry on the day strip (${tags} tags, ${options} entries for ${twins.length} stations)`);
   await run(`[...document.querySelectorAll(".seg button")].find((b) => b.textContent === "First run").click()`);
   await until(`document.querySelector("canvas.scene")?.getAttribute("aria-label").includes(${JSON.stringify(view.name)})`, "the scene to show the first run again");
   await drawnAgain(until);

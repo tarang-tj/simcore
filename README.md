@@ -245,10 +245,10 @@ same visit is not asked for again. With "reduce motion" set in the system, nothi
 itself. A run id is a folder name directly under the runs folder and nothing else.
 
 `bash scripts/gate-ui.sh` type-checks the page, bundles it, scans the license of every
-installed package and then drives the page in headless Chrome (`scripts/browser-check.sh`, 277
+installed package and then drives the page in headless Chrome (`scripts/browser-check.sh`, 287
 checks: what the scene drew against the API, every figure against the API, real clicks, drags and
 wheel turns, play and pause, the tabs, a second run, the flat views, reduced motion, 1440 and 390
-pixels wide). `apps/orbital-ui/scripts/break-check.py` breaks the page 63 ways in a scratch copy and
+pixels wide). `apps/orbital-ui/scripts/break-check.py` breaks the page 64 ways in a scratch copy and
 confirms the browser check fails each time. It needs
 Chrome; without it the gate prints SKIP and the page is unverified. No person has used the page by
 hand. The frame rate at 600 satellites and what is approximate are in LIMITATIONS.md. The static

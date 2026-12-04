@@ -71,9 +71,14 @@ export function makeGround(view: View, sats: Sats): Ground {
       coloured = frame;
     }
     let lines = 0;
+    // From the middle of a step on, a line to a satellite the next stored frame no longer lists is dropped,
+    // so a line does not follow a satellite down under the mask for the whole step.
+    const late = f - frame >= 0.5;
     view.stations.forEach((station, k) => {
-      // The lines come from the stored list of satellites in view, never from a test made here.
+      // The lines come from the stored lists of satellites in view, never from a test made here.
+      const next = late ? station.visible[frame + 1] : undefined;
       for (const index of station.visible[frame] ?? []) {
+        if (next && !next.includes(index)) continue;
         if (lines >= most || !sats.position(index, f, v)) continue;
         homes[k].toArray(linkPositions, lines * 6);
         v.toArray(linkPositions, lines * 6 + 3);

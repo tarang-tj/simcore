@@ -85,4 +85,11 @@ EARLIER = [
     ("the second run cannot be put on screen", [("App.tsx", "const view = showSecond && beside ? beside : a.view;", "const view = a.view;")]),
 ]
 
-BREAKAGES = REVIEW + FIXES + EARLIER
+LATER = [
+    ("L2 a line follows a leaving satellite to the end of the step", [(GROUND, "if (next && !next.includes(index)) continue;", "void next;")]),
+]
+# Not here, on purpose: keying the station tags by name instead of position. Tried on 2026-12-03 with a run
+# that has two stations of one name; the bundled page still drew both tags and all 287 checks passed, so no
+# check can tell the two apart. The check that such a run gets both its tags stays in checks/views.mjs.
+
+BREAKAGES = REVIEW + FIXES + EARLIER + LATER

@@ -86,13 +86,15 @@ export async function inputChecks(page, view) {
   await run(`document.querySelector(".play").click()`);
   const looks = [];
   for (let k = 0; k < 60; k++) {
-    looks.push(await run(`(() => { const d = ${DRAWN}; return { drawn: d.frame, lines: d.links.length, teal: d.posts["5ee6c8"] ?? 0,
+    looks.push(await run(`(() => { const d = ${DRAWN}; return { drawn: d.frame, t: d.t, lines: d.links.length, teal: d.posts["5ee6c8"] ?? 0,
       clock: Number(document.querySelector(".day input").value), tag: document.querySelector(".tag").textContent, seen: document.querySelector('[data-figure="seen"]').textContent }; })()`));
     await sleep(60);
   }
   await run(`document.querySelector(".play").click()`);
   await until(PLAY("Play"), "the clock to pause");
-  const apart = looks.filter((look) => look.drawn !== look.clock || look.lines !== station.visible[look.clock].length || look.teal !== view.grid_seen[look.clock] ||
+  // from the middle of a step on, a satellite the next stored frame no longer lists has lost its line
+  const linesAt = (look) => station.visible[look.clock].filter((index) => look.t - look.clock < 0.5 || (station.visible[look.clock + 1] ?? station.visible[look.clock]).includes(index)).length;
+  const apart = looks.filter((look) => look.drawn !== look.clock || look.lines !== linesAt(look) || look.teal !== view.grid_seen[look.clock] ||
     !look.seen.startsWith(`${view.grid_seen[look.clock]} of `) || !look.tag.endsWith(station.count[look.clock] > 0 ? `${station.count[look.clock]} in view` : station.out[look.clock] === "1" ? "out of service" : "waiting"));
   const crossed = new Set(looks.map((look) => look.clock)).size - 1;
   check(crossed >= 2 && apart.length === 0, `while the clock plays, the scene's frame, lines and posts agree with the clock, the tag and the count at all 60 looks across ${crossed} frame changes (${apart.length} disagree${apart.length ? `: the scene drew frame ${apart[0].drawn} while the clock showed ${apart[0].clock}` : ""})`);
