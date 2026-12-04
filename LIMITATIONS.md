@@ -84,24 +84,81 @@ project with its own limitations file.
 ## The interface
 
 - **Web interface** (`apps/orbital-ui`, served by `simcore-api`): React and TypeScript over a local
-  FastAPI program. It draws one run, or two side by side, on a map and a globe with 1:110m coastlines
-  and a shared timeline. It is not hosted, has no accounts, and listens on 127.0.0.1 only.
+  FastAPI program. It draws one run as a three-dimensional scene (three.js): the Earth with day and
+  night, each satellite with the cone of ground that can see it, the study grid as posts, each station
+  with lines to the satellites it sees. **Two masks are on screen.** The cones and the posts use the
+  grid mask (25 degrees in the stored runs); the station lines and the day strip use the station's
+  own mask (10 degrees there). So a line can reach a satellite whose cone does not cover the station.
+  The page names both and says this in one line. Beside it are the stored figures, a comparison with the other
+  coverage runs in the same runs folder, and the day as a strip. A second run can be put on the same
+  clock. It is not hosted, has no accounts, and listens on 127.0.0.1 only.
 - The API only reads. It answers only when called as 127.0.0.1 or localhost, so a web page on another
   site that points its own name at this machine is refused; that was tested with forged requests, not
   with a real attack from a browser. A stored report or comparison is sent as a document that can run
   no script, because a run folder may have come from someone else.
-- The picture of a run is recomputed on every request (0.7 seconds for the 24-satellite example, by
-  one reviewer's measurement) and nothing is cached, so a large run is slow to open each time.
+- The API recomputes the picture of a run on every request (0.7 seconds for the 24-satellite
+  example, about 25 seconds for 600 satellites, by one reviewer's measurement) and keeps nothing. The
+  page says "Reading this run" while it waits and keeps the last 8 pictures it read in memory, by run
+  id and results hash, so going back to a run in the same visit is immediate; a reload reads again.
 - `bash scripts/gate-ui.sh` type-checks it, bundles it, scans its package licenses and drives it in
-  headless Chrome (`scripts/browser-check.sh`, 18 checks: the timeline slider, world and region
-  maps, dragging the globe, play and pause, a second run beside the first, choosing the same run
-  twice, the comparison and report links). The check was shown to fail when pause was broken on
-  purpose and when the same-run fix was removed. It runs in Chrome only, at
-  one window size, and it compares pictures only for "changed or not"; no person has judged how the
-  page looks or used it by hand, and no other browser has been tried. Without Chrome the gate
-  prints SKIP and the page is unverified.
-- The picture is the first day of run 0 in sampled moments (at most 288 frames). Satellites are drawn
-  at the point below them. The coastlines are coarse and carry no borders, cities or imagery.
+  headless Chrome (`scripts/browser-check.sh`, 277 checks over four launches). The scene
+  publishes what it last wrote to its buffers through a small read-only hook that exists for this
+  check (`src/scene/probe.ts`), and the check compares that with the API: which stored frame was
+  drawn, every satellite's position, the cones and rings, the colour of every grid post, each sight
+  line's station and satellite, the sun, the camera distance and the pixel ratio. It also checks
+  every figure on screen against the API, a real click and drag on the day strip, the wheel, the
+  opening move by camera distance, the clock's pace when frames are slow, that the picture and the
+  panels show the same moment while playing, the station tag at the horizon and beside a panel at
+  1440 and 390 pixels, the loading line and the in-memory store of pictures, the flat view pixel by
+  pixel for satellites, grid points and the station, the flat default in a browser that draws in
+  software, a lost graphics context and the way back, reduced motion, a device pixel ratio of 3,
+  that leaving the Globe releases every shape and picture, and a runs folder with one run.
+  `apps/orbital-ui/scripts/break-check.py` makes 63 deliberate breakages one at a time in a
+  scratch copy and confirms the browser check fails for each; that takes over an hour and is not
+  part of the gate. What the hook cannot see: it reads buffers, not pixels, so a material that
+  ignored its instance colours, or a shader that ignored the sun it was handed, would pass. Headless
+  Chrome draws the scene in software and is asked for it with `?scene=3d`. The check runs in Chrome
+  only; no person has used the page by hand, no other browser and no phone has been tried, and no
+  screen reader was run. Without Chrome the gate prints SKIP and the page is unverified.
+- **Frame rate at 600 satellites** (the largest fleet in the table above), measured 2026-12-03 on one
+  machine: a Walker fleet of 24 planes of 25, 80 grid points, one station, clock playing, window
+  1440 by 813. Counted as frames the scene reported drawing over three 10 second spells in headless
+  Chrome. With the graphics card (Apple M3, Metal): 55 to 60 frames a second at pixel ratio 1 and 52
+  to 57 at pixel ratio 2, against a display limit of 60. Drawn in software (SwiftShader, what a
+  browser falls back to with no usable graphics card): about 3 frames a second at 600 satellites and
+  6 to 8 at 24, which is not usable. So a browser that draws in software is given the flat view
+  first, with the reason and a "Try the 3D scene anyway" control; it is recognised by the renderer's
+  name (SwiftShader, llvmpipe, a software or basic renderer), which a browser may hide or word
+  differently, in which case the scene is shown and "Show the flat view" is the way out. The clock
+  keeps real time down to two drawn frames a second and runs slow below that. No other graphics
+  card, no phone and no fleet above 600 was measured. The satellites, cones, rings and posts are each
+  one instanced draw call. Opening that 600 satellite run took the API about 20 seconds.
+- **What the page works out for itself.** Where to draw between two stored frames, the order of the
+  comparison rows (by the medians the API sent), how many things a list holds (runs, grid points,
+  failed satellites, assumptions, damaged runs) and the lowest and highest station mask named in the
+  trust text. Every other figure is the API's. Satellites
+  glide along the arc between stored positions; the posts, the station lines, the tags and the
+  figures change only when the clock reaches the next stored frame (every five minutes for a one-day
+  run), so for a few minutes a post can be teal with no cone over it, or a line can lead to a
+  satellite that has just dropped below the mask. Between the last stored frame and the first, the
+  scene holds still and then jumps. The cone is the ground circle on a round Earth from the mean
+  orbit radius; the model's own test uses the WGS-84 position of the point.
+- **Day and night are approximate.** The sun's position is a low-precision almanac formula (about
+  0.01 degrees) with UTC used for UT1. The dark side shows NASA's 2016 city lights and the lit side a
+  March 2004 cloud-free composite, neither of which is the weather or the lights of the simulated
+  day. There are no clouds, no seasons in the ground cover and no twilight model beyond a soft edge.
+  Stars are decoration.
+- The comparison panel lists every coverage run in the runs folder, whatever its scenario, so it is a
+  fair comparison only when those runs are variations of one study. It shows the median longest gap
+  and nothing about spread; "Compare the numbers" has the full table.
+- The picture is the first day of run 0 in sampled moments (at most 288 frames), while the figures
+  are for the whole study. When the study is longer the page says so, with the study's length, and
+  lists a late plane or a station outage that falls after the day shown, in words the API writes.
+  It does not list anything else that differs after the first day. The flat views draw satellites at
+  the point below them. Their coastlines are coarse and carry no borders, cities or imagery.
+- A station's name tag is shown without a closing note in brackets (the panels and the day strip
+  carry the full name), wraps at 170 pixels, stops at the edge of a side panel and is hidden while
+  its station is under one. Two stations close together can still have tags that overlap each other.
 - The static page from `simorbital view` shows the same data with no server and no coastlines.
 - Reports and comparisons are static pages. Nothing loads from outside.
 

@@ -108,6 +108,16 @@ def test_the_run_list_names_every_stored_run_and_says_which_can_be_drawn(
     assert plain["name"] == "API test <b> plain" and plain["seed"] == "5" and plain["runs"] == 2
     assert plain["results_sha256"] == stored["results_sha256"] and plain["viewable"] is True
     assert rows[ids["queue"]]["viewable"] is False and rows[ids["queue"]]["model"] == "reference.single_server_queue"
+    # the medians the page sets side by side are the stored ones, for coverage runs only
+    for key in ("plain", "broken"):
+        summary = json.loads((runs / ids[key] / RESULTS_FILE).read_text(encoding="utf-8"))["summary"]
+        assert rows[ids[key]]["medians"] == {
+            "longest_gap_minutes": summary["longest_gap_minutes"]["median"],
+            "grid_coverage_fraction": summary["grid_coverage_fraction"]["median"],
+            "station_contact_minutes_per_day": summary["station_contact_minutes_per_day"]["median"],
+        }
+    assert rows[ids["plain"]]["medians"]["longest_gap_minutes"] > 0.0  # a real number, not a placeholder
+    assert rows[ids["queue"]]["medians"] == {}
     assert set(run_folders(runs)) == set(ids.values())
 
 
@@ -123,6 +133,10 @@ def test_the_view_is_the_stored_runs_picture_and_points_at_its_report(site: tupl
         view["medians"]["Grid coverage (median of all runs)"] == results["summary"]["grid_coverage_fraction"]["median"]
     )
     assert view["report"] == f"/api/runs/{ids['broken']}/report" and "report_path" not in view
+    station = view["stations"][0]  # what the three-dimensional scene draws, sent with the picture
+    assert [len(rows) for rows in station["visible"]] == station["count"] and max(station["count"]) >= 1
+    assert len(view["sun"]["lat"]) == len(view["sun"]["lon"]) == 288 and view["runs"] == 2
+    assert view["summary"]["longest_gap_minutes"] == results["summary"]["longest_gap_minutes"]["median"]
     assert str(runs.parent) not in body  # no path on this machine is sent to the page
     status, page = get(base + view["report"])
     assert status == 200 and page == (runs / ids["broken"] / "report.html").read_text(encoding="utf-8")

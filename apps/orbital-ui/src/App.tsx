@@ -1,82 +1,38 @@
-import { useEffect, useMemo, useState } from "react";
-import { compareUrl, listRuns, loadView, type RunRow, type View } from "./api";
-import { Chart, type Turn } from "./Chart";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { listRuns, type RunRow } from "./api";
+import { Clock } from "./clock";
+import { useFrame, useReducedMotion, useView } from "./hooks";
+import { Answer } from "./panels/Answer";
+import { Compare } from "./panels/Compare";
+import { DayStrip } from "./panels/DayStrip";
+import { FlatGlobe, Region } from "./panels/Flat";
+import { Header, type Tab } from "./panels/Header";
+import { Hint, startFlat, type Flat } from "./panels/Hint";
+import { Report } from "./panels/Report";
+import { Globe } from "./scene/Globe";
+import { sceneAsked } from "./scene/webgl";
 
-function centre(view: View): Turn {
-  const lats = view.points.map((p) => p.lat);
-  const lons = view.points.map((p) => p.lon);
-  return { lat: (Math.min(...lats) + Math.max(...lats)) / 2, lon: (Math.min(...lons) + Math.max(...lons)) / 2 };
-}
-
-function useView(id: string): { view: View | null; error: string } {
-  const [state, setState] = useState<{ view: View | null; error: string }>({ view: null, error: "" });
-  useEffect(() => {
-    let current = true;
-    setState({ view: null, error: "" });
-    if (!id) return;
-    loadView(id)
-      .then((view) => current && setState({ view, error: "" }))
-      .catch((error: Error) => current && setState({ view: null, error: error.message }));
-    return () => {
-      current = false;
-    };
-  }, [id]);
-  return state;
-}
-
-function RunPanel(props: { view: View; frame: number; zoom: "region" | "world" }) {
-  const { view, frame } = props;
-  const [turn, setTurn] = useState<Turn>(() => centre(view));
-  const seen = view.points.filter((p) => p.seen[frame] === "1").length;
-  const up = view.sats.filter((s) => s.present[frame] === "1").length;
-  return (
-    <section className="run" aria-label={view.name}>
-      <h2>{view.name}</h2>
-      <Chart kind="map" view={view} frame={frame} zoom={props.zoom} turn={turn} onTurn={setTurn} />
-      <Chart kind="globe" view={view} frame={frame} zoom={props.zoom} turn={turn} onTurn={setTurn} />
-      <p className="now" role="status">
-        {seen} of {view.points.length} grid points in view · {up} satellites in orbit
-        {view.stations.map((s) => ` · ${s.name}: ${s.out[frame] === "1" ? "out of service" : `${s.count[frame]} in view`}`)}
-      </p>
-      {view.failed.length > 0 && <p className="sub">Dead in this run: {view.failed.join(", ")}</p>}
-      <table>
-        <tbody>
-          {Object.entries(view.medians).map(([label, value]) => (
-            <tr key={label}>
-              <td>{label}</td>
-              <td className="num">{Number(value).toPrecision(4)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>
-        <a className="button" href={view.report} target="_blank" rel="noreferrer">
-          Open this run's report
-        </a>
-      </p>
-      <p className="mono">
-        Run {view.run_id} · results SHA-256 {view.results_sha256}
-      </p>
-      <h3>Assumptions</h3>
-      <ol className="sub">
-        {view.assumptions.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ol>
-    </section>
-  );
-}
+// What the page says while the API works on a picture: it is not instant, and for a large fleet it is slow.
+const READING =
+  "The API is redrawing run 0 from the stored scenario and checking it against the stored numbers. A large fleet can take half a minute.";
 
 export function App() {
-  const [runs, setRuns] = useState<RunRow[]>([]);
+  const [runs, setRuns] = useState<RunRow[] | null>(null);
   const [listError, setListError] = useState("");
   const [first, setFirst] = useState("");
   const [second, setSecond] = useState("");
-  const [frame, setFrame] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [zoom, setZoom] = useState<"region" | "world">("region");
-  const a = useView(first);
-  const b = useView(second);
+  const [showSecond, setShowSecond] = useState(false);
+  const [tab, setTab] = useState<Tab>("globe");
+  const [toAssumptions, setToAssumptions] = useState(false);
+  const [flat, setFlat] = useState<Flat | null>(() => startFlat(sceneAsked()));
+  const clock = useMemo(() => new Clock(), []);
+  const still = useReducedMotion();
+  const frame = useFrame(clock);
+  const started = useRef(false);
+  const pose = useRef<number[] | null>(null); // where the visitor left the camera, kept while another view is open
+  const hash = (id: string) => runs?.find((row) => row.id === id)?.results_sha256 ?? "";
+  const a = useView(first, hash(first));
+  const b = useView(second, hash(second));
 
   useEffect(() => {
     listRuns()
@@ -87,109 +43,99 @@ export function App() {
       })
       .catch((error: Error) => setListError(error.message));
   }, []);
+  useEffect(() => clock.attach(), [clock]);
 
-  const frames = a.view?.frame_times.length ?? 0;
   const sameTimeline = !a.view || !b.view || a.view.frame_times.join() === b.view.frame_times.join();
+  const beside = b.view && sameTimeline ? b.view : null;
+  const view = showSecond && beside ? beside : a.view;
+  const frames = view?.frame_times.length ?? 0;
   useEffect(() => {
-    setFrame((value) => Math.min(value, Math.max(frames - 1, 0)));
-  }, [frames]);
-  useEffect(() => {
-    if (!playing || frames < 2) return;
-    const timer = window.setInterval(() => setFrame((value) => (value + 1) % frames), 120);
-    return () => window.clearInterval(timer);
-  }, [playing, frames]);
+    clock.setFrames(frames);
+    // The scene is already moving when the page opens, unless the visitor asked the system for less motion.
+    if (frames > 1 && !started.current) {
+      started.current = true;
+      if (!still) clock.play();
+    }
+  }, [clock, frames, still]);
 
-  const drawable = useMemo(() => runs.filter((row) => row.viewable), [runs]);
-  const label = (row: RunRow) => `${row.name} (seed ${row.seed}, ${row.runs} runs, ${row.created_at.slice(0, 16)})`;
+  const drawable = useMemo(() => (runs ?? []).filter((row) => row.viewable), [runs]);
+  const damaged = (runs ?? []).filter((row) => row.damaged).length;
+  const onLost = useCallback(() => setFlat("lost"), []);
+  const go = (next: Tab, assumptions = false) => {
+    setTab(next);
+    setToAssumptions(assumptions);
+  };
 
   return (
-    <main>
-      <h1>Constellation viewer</h1>
-      <p className="sub">
-        Stored runs, read through the local API. The picture is run 0 of a study, redrawn from its stored scenario and
-        checked against its stored numbers before it is sent. The numbers that count are in each run's report.
-      </p>
-      {listError && <p className="warn">The API could not be reached: {listError}</p>}
-      {!listError && runs.length > 0 && drawable.length === 0 && (
-        <p className="warn">No stored coverage run was found. Run an orbital coverage scenario first.</p>
-      )}
-      <div className="bar">
-        <label>
-          Run
-          <select
-            value={first}
-            onChange={(event) => {
-              setFirst(event.target.value);
-              if (event.target.value === second) setSecond(""); // never the same run in both panels
-            }}
-          >
-            {drawable.map((row) => (
-              <option key={row.id} value={row.id}>
-                {label(row)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Beside it
-          <select value={second} onChange={(event) => setSecond(event.target.value)}>
-            <option value="">(nothing)</option>
-            {drawable
-              .filter((row) => row.id !== first)
-              .map((row) => (
-                <option key={row.id} value={row.id}>
-                  {label(row)}
-                </option>
-              ))}
-          </select>
-        </label>
-        {first && second && (
-          <a className="button" href={compareUrl(first, second)} target="_blank" rel="noreferrer">
-            Compare the numbers
-          </a>
+    <main className={`app tab-${tab}`}>
+      <Header
+        runs={drawable}
+        first={first}
+        second={second}
+        showSecond={showSecond && beside !== null}
+        canToggle={beside !== null}
+        tab={tab}
+        onFirst={(id) => {
+          setFirst(id);
+          setShowSecond(false);
+          if (id === second) setSecond(""); // never the same run in both places
+        }}
+        onSecond={(id) => {
+          setSecond(id);
+          if (!id) setShowSecond(false);
+        }}
+        onShowSecond={setShowSecond}
+        onTab={go}
+      />
+      <div className="notes">
+        {listError && <p className="warn">The API could not be reached: {listError}</p>}
+        {!listError && runs !== null && drawable.length === 0 && (
+          <p className="warn">No stored coverage run was found. Run an orbital coverage scenario first.</p>
+        )}
+        {damaged > 0 && (
+          <p className="warn">
+            {damaged} stored {damaged === 1 ? "run is" : "runs are"} damaged and cannot be read, so {damaged === 1 ? "it is" : "they are"} not listed.
+          </p>
+        )}
+        {a.loading && (
+          <p className="reading" role="status" data-reading="first">
+            Reading this run. {READING}
+          </p>
+        )}
+        {b.loading && (
+          <p className="reading" role="status" data-reading="second">
+            Reading the second run. {READING}
+          </p>
+        )}
+        {a.error && <p className="warn">This run cannot be drawn: {a.error}</p>}
+        {b.error && <p className="warn">The second run cannot be drawn: {b.error}</p>}
+        {!sameTimeline && (
+          <p className="warn">
+            The two runs do not share a timeline (different window or step), so they are not shown side by side.
+          </p>
         )}
       </div>
-      <div className="bar">
-        <button type="button" aria-pressed={playing} onClick={() => setPlaying((value) => !value)}>
-          {playing ? "Pause" : "Play"}
-        </button>
-        <label className="grow">
-          Time
-          <input
-            type="range"
-            min={0}
-            max={Math.max(frames - 1, 0)}
-            value={frame}
-            onChange={(event) => setFrame(Number(event.target.value))}
-          />
-        </label>
-        <span className="clock" role="status">
-          {a.view ? `${a.view.frame_times[frame]} UTC` : ""}
-        </span>
-        <label>
-          Map
-          <select value={zoom} onChange={(event) => setZoom(event.target.value as "region" | "world")}>
-            <option value="region">Region</option>
-            <option value="world">World</option>
-          </select>
-        </label>
-      </div>
-      {a.error && <p className="warn">This run cannot be drawn: {a.error}</p>}
-      {b.error && <p className="warn">The second run cannot be drawn: {b.error}</p>}
-      {!sameTimeline && (
-        <p className="warn">
-          The two runs do not share a timeline (different window or step), so they are not shown side by side.
-        </p>
+      {view && (
+        <>
+          <div id="view" className="centre" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+            {tab === "globe" && flat === null && <Globe view={view} clock={clock} still={still} pose={pose} onLost={onLost} />}
+            {tab === "globe" && flat !== null && (
+              <div className="flat">
+                <FlatGlobe key={view.run_id} view={view} frame={frame} />
+              </div>
+            )}
+            {tab === "globe" && <Hint flat={flat} onFlat={setFlat} />}
+            {tab === "region" && <Region views={beside && a.view ? [view, view === beside ? a.view : beside] : [view]} frame={frame} />}
+            {tab === "report" && <Report key={view.run_id} view={view} focusAssumptions={toAssumptions} />}
+          </div>
+          <DayStrip key={view.run_id} view={view} clock={clock} />
+          <Answer view={view} frame={frame} clock={clock} onAssumptions={() => go("report", true)} />
+          <Compare runs={drawable} shown={view.run_id} />
+        </>
       )}
-      <div className="runs">
-        {a.view && <RunPanel key={a.view.run_id} view={a.view} frame={frame} zoom={zoom} />}
-        {b.view && sameTimeline && <RunPanel key={b.view.run_id} view={b.view} frame={frame} zoom={zoom} />}
-      </div>
-      <footer>
-        Drag a globe to turn it. Filled squares are grid points with a satellite above the elevation mask at this
-        moment; hollow squares have none. A filled triangle is a ground station in contact. Coastlines are Natural
-        Earth 1:110m. This page talks only to the API on this machine.
-      </footer>
+      <p className="foot">
+        Earth pictures: NASA Blue Marble and Black Marble. This page talks only to the API on this machine.
+      </p>
     </main>
   );
 }

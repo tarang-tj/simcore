@@ -1,6 +1,7 @@
 """The API the web interface talks to. It only reads stored runs.
 
-    GET /api/runs                    every run folder under the runs root, newest first
+    GET /api/runs                    every run folder under the runs root, newest first; a coverage run
+                                     carries its stored medians, so the page can set runs side by side
     GET /api/runs/{id}/view          the picture of a coverage run: run 0, frame by frame
     GET /api/runs/{id}/report        that run's one-page HTML report, as stored
     GET /api/compare?run=a&run=b     stored runs side by side (the first is the baseline)
@@ -23,7 +24,7 @@ from simcore.compare import compare_html, load_runs
 from simcore.errors import SimcoreError
 from simcore.store import META_FILE, REPORT_FILE, read_meta, read_run
 from simorbital.view import MODEL as COVERAGE_MODEL
-from simorbital.view import view_data
+from simorbital.view import SUMMARY_KEYS, view_data
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 LOCAL_NAMES = ("127.0.0.1", "localhost")
@@ -87,6 +88,9 @@ def create_app(runs_root: Path, ui_dir: Path | None = None) -> FastAPI:
                 meta = read_meta(path)
                 results = json.loads((path / "results.json").read_text(encoding="utf-8"))
                 scenario = results["scenario"]
+                medians = {}
+                if scenario["model"] == COVERAGE_MODEL:  # read from the stored summary, never worked out here
+                    medians = {key: float(results["summary"][key]["median"]) for key in SUMMARY_KEYS}
                 rows.append(
                     {
                         "id": name,
@@ -97,6 +101,7 @@ def create_app(runs_root: Path, ui_dir: Path | None = None) -> FastAPI:
                         "created_at": str(meta.get("created_at", "")),
                         "results_sha256": str(meta["results_sha256"]),
                         "viewable": scenario["model"] == COVERAGE_MODEL,
+                        "medians": medians,
                     }
                 )
             except (SimcoreError, OSError, ValueError, KeyError, TypeError):
@@ -110,6 +115,7 @@ def create_app(runs_root: Path, ui_dir: Path | None = None) -> FastAPI:
                         "created_at": "",
                         "results_sha256": "",
                         "viewable": False,
+                        "medians": {},
                         "damaged": True,
                     }
                 )

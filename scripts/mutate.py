@@ -55,6 +55,7 @@ M = [
  ('store.py','            directory.mkdir(parents=True, exist_ok=False)','            directory.mkdir(parents=True, exist_ok=True)','a second run in the same second overwrites'),
  ('montecarlo.py','        seed=seed,\n','        seed=loaded.scenario.seed,\n','every run uses the root seed'),
  ('model.py','        except Exception as exc:','        except ZeroDivisionError as exc:','one broken plugin breaks every model lookup'),
+ ('model.py','    with _PLUGIN_LOCK:','    with threading.RLock():','a second thread is told a model is unknown while plugins load'),
  # the 18 wiring mutations from the Phase 1 review (plans/reports/code-reviewer-261202-0330-core-phase1.md)
  ('scenario.py','        for path, value in overrides.items():\n            _assign(data, path, value)','        for path, value in overrides.items():\n            pass','R-M1 varied inputs never reach the model'),
  ('montecarlo.py','.run(sim, inputs, loaded.file_paths())','.run(sim, inputs, {})','R-M2 input files never reach the model'),
@@ -307,6 +308,24 @@ M_ORBITAL += [
  ('fetch.py', 'plain = expected.isascii() and expected.isdigit()', 'plain = expected.isdigit()', 'an odd length header crashes the download'),
  ('approach_model.py', '            positions_teme(sat, jd, fraction0 + seconds / 86400.0, name)  # an object that comes down stops here\n', '            pass\n', 'approach validate does not notice an object that comes down'),
 ]
+# The three-dimensional picture (2026-12-03): the sun, the cone, and who a station sees
+M_ORBITAL += [
+ ('scene.py', '    above[:, out] = False\n', '', 'lines are drawn from a station that is out of service'),
+ ('scene.py', 'present[row : row + 1]) > 0', 'None) > 0', 'a station is drawn seeing a satellite not launched yet'),
+ ('scene.py', '    return declination, _wrap(right_ascension - sidereal)', '    return declination, _wrap(sidereal - right_ascension)', 'the sun goes round the wrong way'),
+ ('scene.py', '1.915 * math.sin(anomaly)', '0.0 * math.sin(anomaly)', 'the sun keeps mean time all year'),
+ ('scene.py', '    return math.degrees(math.acos(math.cos(mask) / height) - mask)', '    return math.degrees(math.acos(math.cos(mask) / height))', 'the cone under a satellite ignores the mask'),
+ ('view.py', '        grid_seen += seen\n', '        grid_seen += 1\n', 'every grid point is counted as in view'),
+ ('view.py', '"sats_up": [int(v) for v in present.sum(axis=0)],', '"sats_up": [len(sats) for _ in seconds],', 'a late plane is counted as in orbit from the start'),
+ ('view.py', 'station.alt_m, station.min_elevation_deg, present, out\n', 'station.alt_m, 0.0, present, out\n', 'the lines from a station ignore its mask'),
+ # the review of the night pass view (2026-12-03)
+ ('scene.py', '    if when.utcoffset() is None:  # a time with no zone would be read as this machine\'s local time\n        raise ValueError("the time needs a time zone")\n', '', 'the sun accepts a time with no zone'),
+ ('view.py', '"shown_seconds": span,', '"shown_seconds": sim.duration_seconds,', 'the picture claims to cover the whole study'),
+ ('view.py', '"study_seconds": sim.duration_seconds,', '"study_seconds": span,', 'the study is said to be as long as the picture'),
+ ('view.py', '"not_shown": left_out(inputs.risk, span),', '"not_shown": [],', 'a late plane after the day shown is not mentioned'),
+ ('scene.py', 'if delay is not None and delay.days * 86400.0 >= shown_seconds:', 'if delay is not None:', 'a plane that arrives during the picture is said to be absent'),
+ ('scene.py', '        if outage.start_hours * 3600.0 >= shown_seconds:', '        if outage.start_hours * 3600.0 > shown_seconds + 86400.0:', 'an outage on the second day is not mentioned'),
+]
 
 API = CORE.parent / "api"
 M_API = [
@@ -321,6 +340,12 @@ M_API = [
  ('app.py', '            text = text.replace(root + "/", "").replace(root, "the runs folder")', '            pass', 'a refusal carries the runs folder path'),
  ('app.py', '        data["run_id"] = run_id', '        pass', 'a copied run is shown under the id in its own record'),
  ('app.py', '            data = view_data(folder(run_id))\n        except (SimcoreError, KeyError, TypeError, ValueError) as exc:', '            data = view_data(folder(run_id))\n        except SimcoreError as exc:', 'a run that cannot be read is a bare 500'),
+]
+
+# The medians the page sets side by side (2026-12-03)
+M_API += [
+ ('app.py', 'medians = {key: float(results["summary"][key]["median"]) for key in SUMMARY_KEYS}', 'medians = {key: float(results["summary"][key]["p90"]) for key in SUMMARY_KEYS}', 'the comparison shows the 90th percentile as the median'),
+ ('app.py', '                if scenario["model"] == COVERAGE_MODEL:  # read from', '                if True:  # read from', 'medians are read from a run that has none'),
 ]
 
 

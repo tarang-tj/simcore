@@ -161,3 +161,71 @@ def test_two_runs_of_the_same_length_but_different_days_are_not_shown_together(
     tuesday = save_run(run_monte_carlo(load_scenario(write_scenario(later, name="b.yaml"))), tmp_path / "runs")
     with pytest.raises(SimcoreError, match="do not share a timeline"):
         write_view([monday, tuesday], tmp_path / "x.html")
+
+
+def test_the_lines_from_a_station_are_the_satellites_the_model_counts(
+    write_scenario: ScenarioWriter, tmp_path: Path
+) -> None:
+    plain = view_data(stored(write_scenario, tmp_path, "lines"))
+    broken = view_data(
+        stored(
+            write_scenario,
+            tmp_path,
+            "lines broken",
+            failure_fraction=0.25,
+            launch_delay={"plane": 2, "days": 0.5},
+            station_outages=[{"station": "Mid <b>", "start_hours": 0.0, "hours": 6.0}],
+        )
+    )
+    for view in (plain, broken):
+        station = view["stations"][0]
+        frames = len(view["frame_times"])
+        assert len(station["visible"]) == frames and station["mask_deg"] == 10.0
+        # as many satellites are named in each frame as the stored count says are in view
+        assert [len(rows) for rows in station["visible"]] == station["count"]
+        for frame, rows in enumerate(station["visible"]):
+            assert rows == sorted(set(rows)) and all(0 <= row < len(view["sats"]) for row in rows)
+            assert all(view["sats"][row]["present"][frame] == "1" for row in rows)  # never one not launched yet
+        assert max(station["count"]) >= 1  # the check above is not about empty lists only
+    assert all(rows == [] for rows in broken["stations"][0]["visible"][:72])  # six hours out of service
+    # a satellite named as seen from the station is over the grid point the station sits on (higher mask or equal)
+    seen_at_point = plain["points"][0]["seen"]
+    assert all(seen_at_point[f] == "1" for f, rows in enumerate(plain["stations"][0]["visible"]) if rows)
+
+
+def test_the_counts_and_medians_the_page_shows_come_with_the_picture(
+    write_scenario: ScenarioWriter, tmp_path: Path
+) -> None:
+    folder = stored(write_scenario, tmp_path, "figures", launch_delay={"plane": 2, "days": 0.5})
+    view = view_data(folder)
+    results = json.loads((folder / RESULTS_FILE).read_text(encoding="utf-8"))
+    frames = len(view["frame_times"])
+    assert view["grid_seen"] == [sum(point["seen"][f] == "1" for point in view["points"]) for f in range(frames)]
+    assert view["sats_up"] == [sum(sat["present"][f] == "1" for sat in view["sats"]) for f in range(frames)]
+    assert view["sats_up"][0] == 2 and view["sats_up"][-1] == 4 and max(view["grid_seen"]) >= 1
+    assert view["runs"] == results["runs"]
+    assert view["summary"] == {
+        "longest_gap_minutes": results["summary"]["longest_gap_minutes"]["median"],
+        "grid_coverage_fraction": results["summary"]["grid_coverage_fraction"]["median"],
+        "station_contact_minutes_per_day": results["summary"]["station_contact_minutes_per_day"]["median"],
+    }
+    # the cone under a satellite: above a 10 degree mask from 1.086 Earth radii the ground circle is 15 degrees
+    assert all(sat["footprint_deg"] == pytest.approx(15.0, abs=0.2) for sat in view["sats"])
+    assert len(view["sun"]["lat"]) == len(view["sun"]["lon"]) == frames
+    assert view["sun"]["lat"][0] == pytest.approx(-7.8, abs=0.3)  # the first of March: the sun is south of the equator
+    assert abs(view["sun"]["lon"][0]) > 175.0 and view["sun"]["lon"][144] == pytest.approx(3.1, abs=0.2)  # noon UTC
+
+
+def test_the_picture_says_how_much_of_the_study_it_covers_and_what_falls_after_it(
+    write_scenario: ScenarioWriter, tmp_path: Path
+) -> None:
+    one_day = view_data(stored(write_scenario, tmp_path, "one day"))
+    assert one_day["study_seconds"] == one_day["shown_seconds"] == 86400.0 and one_day["not_shown"] == []
+    inputs = {**PAIR, **MID, "risk": {"launch_delay": {"plane": 2, "days": 2.0}}}
+    long = {"inputs": inputs, "name": "three days", "window": {"start": "2027-03-01T00:00:00Z", "days": 3}}
+    folder = save_run(run_monte_carlo(load_scenario(write_scenario(long, name="long.yaml"))), tmp_path / "runs")
+    view = view_data(folder)
+    assert view["study_seconds"] == 3 * 86400.0 and view["shown_seconds"] == 86400.0
+    assert view["frame_times"][-1] == "2027-03-01 23:55"  # the first day and no more
+    assert len(view["not_shown"]) == 1 and view["not_shown"][0].startswith("plane 2 is launched 2 days late")
+    assert set(view["sats_up"]) == {2}  # which is why the picture never shows the plane arriving

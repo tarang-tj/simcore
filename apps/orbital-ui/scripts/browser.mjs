@@ -15,8 +15,14 @@ const CANDIDATES = [
 ].filter(Boolean);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const ANSWER_MS = Number(process.env.UI_CHECK_ANSWER_MS ?? 60000); // how long Chrome gets to answer one command
 
-export async function withPage(url, body) {
+// Headless Chrome has no graphics card to draw the three-dimensional scene with, so it is told to draw it in
+// software. With webgl: false it is told it has no 3D drawing at all, which is how the flat fallback is checked.
+// With webgl: "hardware" it is left to use the graphics card, if the machine lets a headless browser have it.
+const SOFTWARE_3D = ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"];
+
+export async function withPage(url, body, { webgl = true, width = 1300, height = 1400, flags = [] } = {}) {
   const chrome = CANDIDATES.find((path) => existsSync(path));
   if (!chrome) {
     console.log("SKIPPED: no Chrome was found (set CHROME_BIN). The interface was NOT checked in a browser.");
@@ -26,8 +32,9 @@ export async function withPage(url, body) {
   const port = 9300 + Math.floor(Math.random() * 500);
   const child = spawn(
     chrome,
-    ["--headless=new", "--disable-gpu", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-     "--no-first-run", "--window-size=1300,1400", "about:blank"],
+    ["--headless=new", ...(webgl === "hardware" ? [] : webgl ? SOFTWARE_3D : ["--disable-gpu", "--disable-3d-apis"]), ...flags,
+     `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
+     "--no-first-run", `--window-size=${width},${height}`, "about:blank"],
     { stdio: "ignore" },
   );
   let socket;
@@ -65,10 +72,18 @@ export async function withPage(url, body) {
         errors.push(message.params.args.map((arg) => arg.value ?? arg.description ?? "").join(" "));
       }
     });
+    // A page that stops answering (a frozen render loop, a crashed tab) fails the check; it must not hang it.
     const send = (method, params = {}) =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         const id = ++next;
-        waiting.set(id, resolve);
+        const timer = setTimeout(() => {
+          waiting.delete(id);
+          reject(new Error(`check failed: Chrome did not answer ${method} within ${ANSWER_MS / 1000} seconds`));
+        }, ANSWER_MS);
+        waiting.set(id, (message) => {
+          clearTimeout(timer);
+          resolve(message);
+        });
         socket.send(JSON.stringify({ id, method, params }));
       });
     await send("Runtime.enable");
@@ -102,13 +117,13 @@ export async function withPage(url, body) {
     };`;
     await until("document.readyState === 'complete'", "the page to load");
     await run(SET);
-    await body({ run, until, sleep, errors });
+    await body({ run, until, sleep, errors, send });
     if (errors.length) throw new Error(`the page reported errors:\n  ${errors.join("\n  ")}`);
   } finally {
     socket?.close();
     child.kill();
     await sleep(200);
-    rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // Chrome can still be writing as it exits
   }
 }
 

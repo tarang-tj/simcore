@@ -215,19 +215,44 @@ cd apps/orbital-ui && npm install && npm run bundle && cd ../..
 ```
 
 A React and TypeScript page served by a small FastAPI program on this machine only (127.0.0.1).
-Pick a stored coverage run and, if you like, a second one beside it: each gets a map and a globe
-with coastlines, one timeline drives both, and every chart is captioned with its scenario,
-seed, element date and elevation mask. "Open this run's report" shows the stored HTML report and
-"Compare the numbers" the side-by-side comparison. The page computes nothing: the API reads
-stored runs, recomputes run 0 for the picture and refuses to send it if it no longer matches
-the stored numbers. A run id is a folder name directly under the runs folder and nothing else.
+Pick a stored coverage run. The Globe tab shows it as a three-dimensional scene: the Earth with day
+and night (approximate), every satellite with the cone of ground that can see it above the grid
+mask, the study grid as posts (teal while a satellite is above the point, amber while it waits) and
+each ground station with a line to every satellite above its own, usually lower, mask. The picture
+is the first day of run 0; for a longer study the page says so and says what falls after that day.
+Around it are the question the run answers,
+the longest gap (median of all runs), the supporting figures, the seed and assumptions, a comparison
+of the longest gap across the other coverage runs in the same runs folder, and the day as a strip
+with play, pause and a clock. Drag to turn the Earth, scroll to come closer. The Region tab is the
+flat map with coastlines, at the region or the world; the Report tab has the stored report, the run
+id and hash and the assumptions. A second run can be picked beside the first: the two share the
+clock, a switch chooses which one the scene and figures show, the Region tab shows both maps, and
+"Compare the numbers" opens the side-by-side comparison.
+
+The page computes no results. The API reads stored runs, recomputes run 0 for the picture and
+refuses to send it if it no longer matches the stored numbers; which satellites a station sees, the
+sun's position and the medians all come from the API and are tested in Python. What the page does
+itself is small: it places a satellite between two stored frames so that it moves smoothly, orders
+the comparison rows by their medians, counts what a list holds (runs, grid points, assumptions) and
+names the lowest and highest station mask. Nothing is loaded from outside:
+three.js, the Barlow fonts and the two NASA Earth pictures are bundled (see DEPENDENCIES.md). If the
+browser has no WebGL, if it draws WebGL in software with no graphics card (a few frames a second),
+if the graphics context is lost, or if you ask, the globe is drawn flat with the same panels, and
+the page says which and offers the way back where there is one. Adding `?scene=3d` to the address
+asks for the scene whatever the browser draws it with; the browser check uses that, because headless
+Chrome draws in software. While a run is being read the page says so, and a run already read in the
+same visit is not asked for again. With "reduce motion" set in the system, nothing plays or flies by
+itself. A run id is a folder name directly under the runs folder and nothing else.
 
 `bash scripts/gate-ui.sh` type-checks the page, bundles it, scans the license of every
-installed package and then drives the page in headless Chrome (`scripts/browser-check.sh`, 18
-checks: slider, maps, dragging the globe, play and pause, two runs side by side, choosing the
-same run twice, the comparison and report links). It needs Chrome; without it the gate prints SKIP and the page is unverified.
-No person has used the page by hand. The static `simorbital view` page needs none of this
-and shows the same picture without coastlines.
+installed package and then drives the page in headless Chrome (`scripts/browser-check.sh`, 277
+checks: what the scene drew against the API, every figure against the API, real clicks, drags and
+wheel turns, play and pause, the tabs, a second run, the flat views, reduced motion, 1440 and 390
+pixels wide). `apps/orbital-ui/scripts/break-check.py` breaks the page 63 ways in a scratch copy and
+confirms the browser check fails each time. It needs
+Chrome; without it the gate prints SKIP and the page is unverified. No person has used the page by
+hand. The frame rate at 600 satellites and what is approximate are in LIMITATIONS.md. The static
+`simorbital view` page needs none of this and shows the same picture without coastlines.
 
 ## What this is not
 
@@ -306,8 +331,9 @@ Orbital limits:
 - **A constellation read from a TLE file with a failure case** lists at most 12 dead
   satellites by name in the report; the count is always exact.
 - **The pictures are one run.** Both the web interface and the static `simorbital view` page draw
-  the first day of run 0. Satellites are drawn at the point below them, not at their height. The
-  numbers that count are the ones in the report.
+  the first day of run 0. The flat views draw satellites at the point below them; the
+  three-dimensional scene draws them at their mean orbit radius. The numbers that count are the
+  ones in the report.
 - **Close-approach limits.** One satellite pair is assumed to have at most one closest point
   within two steps, which holds when the step (120 s at most) is far below the orbit period.
   Objects in the catalog file are not screened against each other. A catalog entry that is
