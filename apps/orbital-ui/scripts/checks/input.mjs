@@ -68,14 +68,20 @@ export async function inputChecks(page, view) {
   await run(`window.slow = true; (function hold() { const end = performance.now() + 300; while (performance.now() < end); if (window.slow) requestAnimationFrame(hold); })()`);
   await run(`document.querySelector(".play").click()`);
   await until(PLAY("Pause"), "the clock to play");
-  const reading = `[performance.now(), parseFloat(document.querySelector(".day .head").style.left) / 100 * ${view.frame_times.length}]`;
-  await sleep(700);
-  const start = await run(reading);
-  await sleep(4000);
-  const end = await run(reading);
+  // The pace is judged against the animation frames the browser really gave, not against the wall clock: on a
+  // loaded machine a frame can take longer than the half second the clock will carry, and the clock is then
+  // right to fall behind. Each animation frame notes its time stamp and where the playhead stands.
+  await run(`window.paced = []; requestAnimationFrame(function note(now) { window.paced.push([now, parseFloat(document.querySelector(".day .head").style.left) / 100 * ${view.frame_times.length}]);
+    if (window.slow) requestAnimationFrame(note); })`);
+  await sleep(6700);
   await run(`window.slow = false`);
-  const pace = (end[1] - start[1]) / ((end[0] - start[0]) / 1000);
-  check(pace > 1.2 && pace < 1.7, `at about three drawn frames a second the clock still runs at its pace of 1.5 stored frames a second (${pace.toFixed(2)})`);
+  const paced = (await run(`window.paced`)).slice(2); // the first frames after the start are left out
+  let owed = 0;
+  for (let k = 1; k < paced.length; k++) owed += Math.min((paced[k][0] - paced[k - 1][0]) / 1000, 0.5) * 1.5;
+  const went = paced.length ? paced[paced.length - 1][1] - paced[0][1] : 0;
+  const between = paced.length > 1 ? (paced[paced.length - 1][0] - paced[0][0]) / (paced.length - 1) : 0;
+  check(paced.length >= 6 && between >= 250 && owed > 3 && Math.abs(went / owed - 1) < 0.15,
+        `with every animation frame held up (${Math.round(between)} ms apart) the clock still covers 1.5 stored frames a second of the time those frames carried (${went.toFixed(2)} stored frames against ${owed.toFixed(2)} owed, over ${paced.length} frames)`);
 
   // While it plays, the picture and the panels are the same moment: at every look the frame the scene drew,
   // its sight lines and its teal posts agree with the clock, the tag and the count. The camera is set
