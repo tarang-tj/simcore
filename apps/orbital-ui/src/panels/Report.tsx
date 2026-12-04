@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { View } from "../api";
+import { reportUrl, type View } from "../api";
 
 /** The way to the stored report of the run on screen, what identifies the run, and its assumptions in full. */
 export function Report({ view, focusAssumptions }: { view: View; focusAssumptions: boolean }) {
@@ -11,7 +11,7 @@ export function Report({ view, focusAssumptions }: { view: View; focusAssumption
     <div className="report">
       <h2>{view.name}</h2>
       <p>
-        <a className="button" href={view.report} target="_blank" rel="noreferrer">
+        <a className="button" href={reportUrl(view)} target="_blank" rel="noreferrer">
           Open this run's report
         </a>
       </p>
@@ -28,7 +28,7 @@ export function Report({ view, focusAssumptions }: { view: View; focusAssumption
       </ol>
       {view.failed.length > 0 && <p>Dead in this run: {view.failed.join(", ")}</p>}
       <h3>The stored report</h3>
-      <iframe className="stored" title={`Stored report of ${view.name}`} src={view.report} />
+      <iframe className="stored" title={`Stored report of ${view.name}`} src={reportUrl(view)} />
     </div>
   );
 }

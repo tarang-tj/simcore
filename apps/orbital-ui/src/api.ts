@@ -93,6 +93,9 @@ const saved = (file: string): string => `${import.meta.env.BASE_URL}api/${file}`
 export const listRuns = (): Promise<RunRow[]> => get<RunRow[]>(PUBLISHED ? saved("runs.json") : "/api/runs");
 export const loadView = (id: string): Promise<View> =>
   get<View>(PUBLISHED ? saved(`views/${encodeURIComponent(id)}.json`) : `/api/runs/${encodeURIComponent(id)}/view`);
+/** Where the run's stored one-page report is: the API's address, or the saved copy in a published page. */
+export const reportUrl = (view: View): string =>
+  PUBLISHED ? saved(`reports/${encodeURIComponent(view.run_id)}.html`) : view.report;
 export const compareUrl = (a: string, b: string): string =>
   PUBLISHED
     ? saved(`compare/${encodeURIComponent(a)}--${encodeURIComponent(b)}.html`)

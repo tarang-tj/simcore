@@ -2,7 +2,7 @@
 
     .venv/bin/python scripts/export-static.py http://127.0.0.1:<port> <out folder>
 
-Writes runs.json, views/<run>.json and compare/<a>--<b>.html for every ordered pair of runs. A run the API
+Writes runs.json, views/<run>.json, reports/<run>.html and compare/<a>--<b>.html for every ordered pair of runs. A run the API
 refuses to draw (its stored numbers no longer reproduce) is left out of runs.json, so the copy never lists a
 run it cannot show. A comparison the API refuses is saved as a page that says why, in the API's words.
 """
@@ -45,6 +45,14 @@ def main() -> int:
         status, body = fetch(f"{base}/api/runs/{urllib.parse.quote(row['id'])}/view")
         if status == 200:
             (out / "views" / f"{row['id']}.json").write_bytes(body)
+            status, report = fetch(
+                f"{base}/api/runs/{urllib.parse.quote(row['id'])}/report"
+            )
+            if status != 200:
+                print(f"the API did not give the report of {row['id']}: {status}")
+                return 1
+            (out / "reports").mkdir(exist_ok=True)
+            (out / "reports" / f"{row['id']}.html").write_bytes(report)
             kept.append(row)
             print(f"saved   {row['id']}", flush=True)
         else:
